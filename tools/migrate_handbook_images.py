@@ -27,7 +27,7 @@ PROXY = "socks5h://127.0.0.1:10808"
 
 
 def collect():
-    files = {}  # key -> (url, local)
+    files = {}  # key -> (url, local, local_src_or_None)
     for f in sorted(SRC.glob("*.json")):
         rec = json.loads(f.read_text(encoding="utf-8"))
         slug = rec["slug"]
@@ -41,14 +41,25 @@ def collect():
                 key = f"img/cas/handbooks/{slug}/{base}"
                 url = f"https://landarch.top/cases/{slug}/{rel.lstrip('/')}"
                 local = TMP / slug / base
-                files[key] = (url, local)
+                files[key] = (url, local, b.get("_local"))
     return files
 
 
 def job(item):
-    key, (url, local) = item
+    key, (url, local, local_src) = item
     local.parent.mkdir(parents=True, exist_ok=True)
-    if not (local.exists() and local.stat().st_size > 0):
+    if local_src and Path(local_src).exists():
+        # Local deep-archive source: generate this variant (960 q86 / 1600 q90, no upscale).
+        import re as _re
+        from PIL import Image
+        m = _re.search(r"-(\d+)\.webp$", str(local))
+        target = int(m.group(1)) if m else 960
+        q = 90 if target >= 1600 else 86
+        im = Image.open(local_src).convert("RGB")
+        w, h = im.size
+        tw = min(target, w)
+        im.resize((tw, max(1, round(h * tw / w))), Image.LANCZOS).save(local, "WEBP", quality=q, method=6)
+    elif not (local.exists() and local.stat().st_size > 0):
         r = subprocess.run(["curl.exe", "-sS", "--retry", "2", "-x", PROXY, "-o", str(local), url],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         if r.returncode != 0 or not local.exists() or local.stat().st_size == 0:

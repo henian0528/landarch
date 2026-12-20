@@ -45,8 +45,9 @@
 | R2 | 桶 `landarch-cas-img` | 全部案例图片对象。2026-12-20 API 实测：**23,230 个对象、1,650,134,750 字节（1,650 MB / 1.537 GiB）**，距 10 GB 免费存储约剩 8.4 GB；其中当前站点引用对象 8,855 个（400/960），其余为桶内既有变体/原图等，**只增不删、禁止整桶清空/覆盖**。手账图片已迁至 `img/cas/handbooks/<slug>/`（48 文件，960+1600，immutable 缓存） |
 | R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
 | Pages / D1 / KV | 未使用 | 数据走静态分片 JSON；扩到数万仍不够快时再评估 D1 检索，不要预设已接入 |
+| DNS / 注册商 | `landarch.top` | DNS 托管 Cloudflare（zone active）；注册商 **Spaceship**，用户名 `henian`，2027 年 11 月续费（站长 2026-12-20 提供） |
 
-图片 URL 规则（前端实际使用，2026-12-20 新双档）：双档规范为列表/缩略 **960px WebP q86**、详情阅读 **2000px WebP q90（仅向下缩放，源宽不足绝不拉伸）**，`method=6`，上传带 `Cache-Control: public, max-age=31536000, immutable`。前端直指已存在档位、不先撞 404：列表首图与详情缩略图用 `https://img.landarch.top/img/cas/<slug>/<NN>-960.webp`（失败回退 `NN-400.webp`）；详情主图/灯箱用源内最高档直连 URL（旧案例即 960；新发案例为 2000，缺失时 onerror 回退 960→400→内联 SVG 占位）。**老图源最高只有 960（实测 400/960 两档存在，1600/2000/jpg 均不存在），故旧案例详情上限即 960px，清晰度靠列表改用既有 960 而非 400 回退实现。** 手账配图暂走旧站同源路径，迁 R2 列入留项。
+图片 URL 规则（前端实际使用，2026-12-20 切图策略）：**普通图册案例默认单档 1400px WebP q84（`method=6`，只降不升）**；深度手账或 `publish_case.py --hd` 时额外生成 **2000px WebP q90** 详情档。上传一律带 `Cache-Control: public, max-age=31536000, immutable`。前端直指已存在档位、不先撞 404：列表首图/缩略图用该案例已存最佳档（旧图 960、新图 1400、HD 新图取 1400 缩略），详情主图/灯箱用源内最高档直连（旧 960 / 新 1400 / HD 2000），缺失时 onerror 按 2000→1400→960→400 回退→内联 SVG 占位。**老图源最高只有 960（实测 400/960 存在，1600/2000/jpg 不存在），旧案例上限即 960px。** 手账图片已全部迁入 R2 `img/cas/handbooks/<slug>/`（960 显示＋1600 灯箱）。
 
 ### 2.3 凭据
 
@@ -81,7 +82,7 @@ npx --prefix site wrangler deploy --env production
 
 # 新案例发布：案例目录放源图 + meta.json{"title","designer","location","year","type","region","description","tags"?}
 python tools\publish_case.py <case_dir> [--slug <slug>] [--dry-run]
-# 离线生成 960(q86)+2000(q90，只降不升) WebP，wrangler 传 R2（img/cas/<slug>/NN-*.webp）
+# 默认单档 1400px(q84，只降不升)；深度手账/--hd 额外加 2000px(q90)。wrangler 传 R2（img/cas/<slug>/NN-*.webp）
 # Cache-Control: public, max-age=31536000, immutable；再 npm run build 并部署预览
 
 # 老图双档回填（只增不删、断点续传，状态 tools/.backfill-state.json）
@@ -100,6 +101,6 @@ python tools\backfill_webp.py --confirm-write          # 正式补齐（分批�
 1. `img.landarch.top` 已于 2026-12-20 绑定并验证 Active（ownership/ssl 均 active；HTTPS 老图 200 `image/webp`，字节数与桶内对象一致）。注：经本机 Bot 代理（10808）的 HTTPS 对新子域握手失败而 HTTP 正常，属本地代理环节问题，浏览器/运行时直连正常；上线验收以浏览器实测为准。纯静态 Assets 部署不带 `binding`（wrangler 4.176 assets-only 限制），`wrangler.toml` 已按此配置。
 2. 全量回填：新双档逻辑已实跑首页前 6 条＋N001 共 47 图（960 既有不重编码、2000 因源宽 ≤960 全部跳过不拉伸，零上传零删除）；全量执行仍用 `--confirm-write` 分批并核对 `tools/.backfill-state.json`，旧案例无更高源可补，2000 档只对未来新发且源宽 ≥2000 的图生效。
 3. Google Fonts 外链仍在定稿源中（国内首屏风险）：正式部署前评估自托管子集，替换只许换字体加载方式，不许改字体栈与版式。
-4. 手账配图已迁 R2 并在阅读层按原文顺序渲染全部正文插图（960 显示、1600 灯箱，图注已剥离来源/许可字样）；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。未上站手账：N08–N11 在生产站不存在（404，旧预览已被新预览覆盖），但本地深度档案四篇齐备（`D:\景观思想库\案例资料\` 下 沃勒维孔特、岐江与群力、高线、动态花园_克莱芒，均含正文 MD＋图＋PDF），合计完整手账 7（已发布）＋4（本地待上），上站需按公开页规则剥离图注来源后经 `publish_case.py` 同等流程迁图入库。
+4. 手账配图已迁 R2 并在阅读层按原文顺序渲染全部正文插图（960 显示、1600 灯箱，图注已剥离来源/许可字样）；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。手账共 11 篇（2026-12-20）：N01–N07 由旧站迁移，N08–N11（沃勒维孔特、岐江与群力、高线、雪铁龙公园·动态花园）由本地深度档案摄取（`tools/ingest_local_handbooks.py`，剥离资料来源/许可段与图注来源、引用标记）并迁图入 R2 后合入；本地原档案仍在 `D:\景观思想库\案例资料\` 只读保留。
 5. 来源与库存（2026-12-20 盘点）：656 条公开数据**不含来源网站字段**（公开页按规则剥离，全库检索 gooood/Landezine/ArchDaily 仅命中首页奖项/访谈外链，非案例来源），无法按域名回溯分布；49 个深度档案的 `sources-and-images.json` 来源以设计方/官方站为主（tclf.org 21、historicengland 10…）、照片以 Wikimedia Commons 为主。本机**未发现独立的「1000+ 推荐库」目录**；可清洗扩容的现成池为 GitHub 归档分支 `henian0528/henian:cursor/landscape-cases-archive-20261110-5814`（220 项目/2,130 媒体，zip 制式，未合 main），另有 `D:\bot-base\outputs\case-digest`（约两打日期案例，index.html+images 制式）与 gooood.py 小样输出（4 例）。扩容路径：克隆归档分支→按 slug/标题与 656 去重→补 meta.json→`publish_case.py` 入库。
 6. `cases-index.json` 当前约 270 KB（656 条）；扩到数万时需改为分片检索（page JSON 已生成，前端可切换）。

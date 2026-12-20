@@ -33,6 +33,11 @@ def variant(key: str, suffix: str) -> str:
     return re.sub(r"-\d+\.webp$", f"-{suffix}.webp", key)
 
 
+def thumb_key(key: str) -> str:
+    # Thumbs use the 1400 tier when a 2000 HD variant is the stored best.
+    return variant(key, 1400) if key.endswith("-2000.webp") else key
+
+
 def parse_location(meta_line: str, designer: str) -> str:
     s = meta_line or ""
     if designer and s.lower().startswith(designer.lower()):
@@ -76,7 +81,7 @@ def main() -> int:
             if re.search(r"[A-Za-z]", cand):
                 en_title = cand
         imgs960 = rec.get("images960") or []
-        first960 = img_url(variant(imgs960[0], 960)) if imgs960 else ""
+        first960 = img_url(thumb_key(imgs960[0])) if imgs960 else ""
         item = {
             "id": f"{i:03d}", "code": f"N° {i:03d}", "slug": slug,
             "title": rec["title"], "enTitle": en_title,
@@ -97,7 +102,7 @@ def main() -> int:
             "note": rec.get("description") or "",
             "metaLine": rec.get("metaLine") or "",
             "images": detail_imgs,
-            "images960": [img_url(variant(k, 960)) for k in imgs960],
+            "images960": [img_url(thumb_key(k)) for k in imgs960],
             "legacyThumb400": img_url(rec["thumb400"]) if rec.get("thumb400") else "",
             "legacyUrl": rec.get("legacyUrl") or "",
         })

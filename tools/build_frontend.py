@@ -100,7 +100,8 @@ def main() -> int:
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-2000.webp')) cand = ['-960.webp', '-400.webp'];
+      if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      else if (cur.includes('-1400.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-960.webp')) cand = ['-400.webp'];
@@ -110,7 +111,7 @@ def main() -> int:
       if (next) {
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1600|2000)\\.webp$/, next);
+        imgEl.src = cur.replace(/-(480|400|960|1400|1600|2000)\\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -124,7 +125,7 @@ def main() -> int:
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };"""
     new_detail_img = """      img.style.opacity = '0.25';
-      img.onerror = () => { const u = (p.images[idx] || '').replace('-2000.webp', '-960.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
+      img.onerror = () => { const u = (p.images[idx] || '').replace('-2000.webp', '-1400.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };"""
     if old_detail_img not in html:
@@ -198,7 +199,7 @@ def main() -> int:
     new_lb = """      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
       if (!p || !p.images[state.activeImageIndex]) return;
       const lbImg = document.getElementById('lightbox-img');
-      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-960.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
+      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-1400.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
       lbImg.src = p.images[state.activeImageIndex];"""
     if old_lb not in html:
         print("FATAL: openLightbox block not found"); return 1

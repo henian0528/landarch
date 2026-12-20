@@ -40,19 +40,15 @@ def slugify(s: str) -> str:
     return s or "case"
 
 
-def make_variants(src: Path, out480: Path, out1600: Path) -> dict:
+def make_variant(src: Path, dest: Path, width: int, q: int) -> dict:
     from PIL import Image
 
     im = Image.open(src).convert("RGB")
     w, h = im.size
-
-    def save(width, dest, q):
-        tw = min(width, w)
-        th = max(1, round(h * tw / w)) if w else h
-        im.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=q, method=6)
-        return {"width": tw, "bytes": dest.stat().st_size}
-
-    return {"960": save(960, out480, 86), "2000": save(2000, out1600, 90)}
+    tw = min(width, w)
+    th = max(1, round(h * tw / w)) if w else h
+    im.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=q, method=6)
+    return {"width": tw, "bytes": dest.stat().st_size}
 
 
 def wrangler_put(local: Path, key: str) -> dict:
@@ -73,6 +69,7 @@ def main() -> int:
     ap.add_argument("case_dir")
     ap.add_argument("--slug")
     ap.add_argument("--dry-run", action="store_true", help="generate webps locally, upload nothing")
+    ap.add_argument("--hd", action="store_true", help="also generate 2000px/q90 reading variant (deep handbooks)")
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
 
@@ -96,15 +93,23 @@ def main() -> int:
     keys960 = []
     for i, src in enumerate(images, 1):
         nn = f"{i:02d}"
-        # Dual spec (2026-12-20): grid 960px/q86, reading 2000px/q90 capped
-        # at source width (never upscale). Both WebP method=6.
-        p960, p2000 = tmp / f"{nn}-960.webp", tmp / f"{nn}-2000.webp"
-        info = make_variants(src, p960, p2000)
-        k960 = f"img/cas/{slug}/{nn}-960.webp"
-        k2000 = f"img/cas/{slug}/{nn}-2000.webp"
-        keys960.append(k2000)
-        print(f"{src.name} -> 960:{info['960']['bytes']}B 2000:{info['2000']['bytes']}B")
-        jobs.append((p960, k960)); jobs.append((p2000, k2000))
+        # Default single-tier (2026-12-20): 1400px/q84 for ordinary cases.
+        # --hd (deep handbooks / explicit) adds 2000px/q90. Never upscale.
+        p1400 = tmp / f"{nn}-1400.webp"
+        info = make_variant(src, p1400, 1400, 84)
+        k1400 = f"img/cas/{slug}/{nn}-1400.webp"
+        jobs.append((p1400, k1400))
+        detail_key = k1400
+        msg = f"{src.name} -> 1400:{info['bytes']}B"
+        if args.hd:
+            p2000 = tmp / f"{nn}-2000.webp"
+            info2 = make_variant(src, p2000, 2000, 90)
+            k2000 = f"img/cas/{slug}/{nn}-2000.webp"
+            jobs.append((p2000, k2000))
+            detail_key = k2000
+            msg += f" 2000:{info2['bytes']}B"
+        keys960.append(detail_key)
+        print(msg)
 
     if args.dry_run:
         print(f"DRY-RUN slug={slug} planned objects={len(jobs)} tmp={tmp}")
@@ -129,7 +134,7 @@ def main() -> int:
         "metaLine": " · ".join(x for x in [meta.get("designer"), meta.get("location"), str(meta.get("year") or "")] if x),
         "tags": meta.get("tags") or [meta.get("type") or "其他"],
         "images960": keys960,  # detail-preferred keys (2000 variants)
-        "thumb400": f"img/cas/{slug}/01-960.webp",
+        "thumb400": f"img/cas/{slug}/01-1400.webp",
         "legacyUrl": f"/cases/cas/{slug}/",
         "source": "publish_case.py",
     }
