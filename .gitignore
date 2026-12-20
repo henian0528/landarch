@@ -25,3 +25,5 @@ data/new-cases/*.tmp
 # Logs / temp
 *.log
 .tmp/
+
+.playwright-mcp/

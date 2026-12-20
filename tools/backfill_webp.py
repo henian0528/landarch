@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUCKET = "landarch-cas-img"
 CACHE = "public, max-age=31536000, immutable"
 STATE = Path(__file__).with_name(".backfill-state.json")
-KEY_RE = re.compile(r"^img/cas/(?P<slug>[^/]+)/(?P<nn>\d+)-(?P<w>480|400|960|1600)\.webp$")
+KEY_RE = re.compile(r"^img/cas/(?P<slug>[^/]+)/(?P<nn>\d+)-(?P<w>480|400|960|1600|2000)\.webp$")
 
 
 def wrangler_put(local: Path, key: str) -> None:
@@ -76,6 +76,7 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--force", action="store_true", help="redo even if state says done")
+    ap.add_argument("--only-slugs", default="", help="comma-separated slugs to limit the run")
     args = ap.parse_args()
 
     if not args.dry_run and not args.confirm_write:
@@ -83,6 +84,9 @@ def main() -> int:
 
     groups = load_groups(Path(args.manifest))
     items = sorted(groups.items())
+    if args.only_slugs:
+        wanted = {s.strip() for s in args.only_slugs.split(",") if s.strip()}
+        items = [it for it in items if it[0][0] in wanted]
     if args.limit:
         items = items[:args.limit]
     state = {}
@@ -104,12 +108,19 @@ def main() -> int:
         im = Image.open(src).convert("RGB")
         w, h = im.size
         outs = {}
-        for target, q in [(480, 82), (1600, 85)]:
-            tw = min(target, w)
+        for target, q in [(960, 86), (2000, 90)]:
+            key = f"img/cas/{slug}/{nn}-{target}.webp"
+            if best_w >= target and max(variants) == target:
+                outs[key] = 0  # already exists at this width; never re-encode
+                continue
+            if w < target:
+                outs[key] = 0  # never upscale; source below target width
+                print(f"skip {key}: source width {w} < {target}, no upscale")
+                continue
+            tw = target
             th = max(1, round(h * tw / w)) if w else h
             dest = tmpdir / f"{nn}-{target}.webp"
             im.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=q, method=6)
-            key = f"img/cas/{slug}/{nn}-{target}.webp"
             outs[key] = dest.stat().st_size
             if not args.dry_run:
                 wrangler_put(dest, key)
@@ -120,8 +131,8 @@ def main() -> int:
         futs = {}
         for item in items:
             slug, nn = item[0]
-            k480 = f"img/cas/{slug}/{nn}-480.webp"
-            k1600 = f"img/cas/{slug}/{nn}-1600.webp"
+            k480 = f"img/cas/{slug}/{nn}-960.webp"
+            k1600 = f"img/cas/{slug}/{nn}-2000.webp"
             if not args.force and k480 in state and k1600 in state:
                 continue
             futs[ex.submit(job, item)] = (slug, nn)

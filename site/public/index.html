@@ -1241,16 +1241,17 @@
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
-      else if (cur.includes('-480.webp')) cand = ['-400.webp', '-960.webp', '-1600.webp'];
-      else if (cur.includes('-400.webp')) cand = ['-960.webp', '-1600.webp'];
-      else if (cur.includes('-960.webp')) cand = ['-1600.webp'];
+      if (cur.includes('-2000.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-960.webp')) cand = ['-400.webp'];
+      else if (cur.includes('-400.webp')) cand = ['-960.webp'];
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1600)\.webp$/, next);
+        imgEl.src = cur.replace(/-(480|400|960|1600|2000)\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -1320,6 +1321,7 @@
 
       if (img.src !== p.images[0]) {
         img.style.opacity = '0.4';
+        img.onerror = () => handleImgError(img, p.title);
         img.src = p.images[0];
         img.onload = () => { img.style.opacity = '1'; };
       }
@@ -1375,6 +1377,7 @@
       if (!p) return;
       const __detail = await fetchCaseDetail(p.slug);
       if (__detail) p = { ...p, ...__detail };
+      state.detailProject = p;
       if (!state.activeProjectId) {
         state.savedScrollY = window.scrollY;
         document.body.style.overflow = 'hidden';
@@ -1398,7 +1401,7 @@
       setDetailImage(0);
       document.getElementById('detail-thumbs').innerHTML = p.images.map((url, idx) => `
         <button onclick="setDetailImage(${idx})" class="detail-thumb tactile-btn w-16 h-11 rounded-sm overflow-hidden border transition-all ${idx === 0 ? 'border-ink opacity-100' : 'border-hairline opacity-60 hover:opacity-100'}">
-          <img src="${url}" alt="" class="w-full h-full object-cover" />
+          <img src="${(p.images960 && p.images960[idx]) || url}" onerror="handleImgError(this)" alt="" class="w-full h-full object-cover" />
         </button>
       `).join('');
 
@@ -1422,12 +1425,12 @@
     }
 
     function setDetailImage(idx) {
-      const p = PROJECTS.find(x => x.id === state.activeProjectId);
+      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
       if (!p || !p.images[idx]) return;
       state.activeImageIndex = idx;
       const img = document.getElementById('detail-main-img');
       img.style.opacity = '0.25';
-      img.onerror = () => { const u = (p.images[idx] || '').replace('-1600.webp', '-960.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
+      img.onerror = () => { const u = (p.images[idx] || '').replace('-2000.webp', '-960.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };
       document.querySelectorAll('.detail-thumb').forEach((btn, i) => {
@@ -1456,9 +1459,11 @@
     }
 
     function openLightbox() {
-      const p = PROJECTS.find(x => x.id === state.activeProjectId);
-      if (!p) return;
-      document.getElementById('lightbox-img').src = p.images[state.activeImageIndex];
+      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
+      if (!p || !p.images[state.activeImageIndex]) return;
+      const lbImg = document.getElementById('lightbox-img');
+      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-960.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
+      lbImg.src = p.images[state.activeImageIndex];
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden');
       lb.classList.add('flex');

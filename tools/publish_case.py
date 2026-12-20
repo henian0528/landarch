@@ -9,7 +9,7 @@ Usage:
    "year": 2026, "type": "公园", "region": "国内",
    "description": "...", "tags": ["..."]}
 
-Pipeline: Pillow -> NN-480.webp (quality 82) + NN-1600.webp (quality 85,
+Pipeline: Pillow -> NN-960.webp (quality 86) + NN-2000.webp (quality 90,
 never upscaled) -> `wrangler r2 object put --remote` with
 Cache-Control: public, max-age=31536000, immutable ->
 writes data/new-cases/<slug>.json (merged by tools/build_site_data.py).
@@ -49,7 +49,7 @@ def make_variants(src: Path, out480: Path, out1600: Path) -> dict:
         im.resize((tw, th), Image.LANCZOS).save(dest, "WEBP", quality=q, method=6)
         return {"width": tw, "bytes": dest.stat().st_size}
 
-    return {"480": save(480, out480, 82), "1600": save(1600, out1600, 85)}
+    return {"960": save(960, out480, 86), "2000": save(2000, out1600, 90)}
 
 
 def wrangler_put(local: Path, key: str) -> dict:
@@ -93,20 +93,15 @@ def main() -> int:
     keys960 = []
     for i, src in enumerate(images, 1):
         nn = f"{i:02d}"
-        p480, p1600 = tmp / f"{nn}-480.webp", tmp / f"{nn}-1600.webp"
-        info = make_variants(src, p480, p1600)
-        k480 = f"img/cas/{slug}/{nn}-480.webp"
-        k1600 = f"img/cas/{slug}/{nn}-1600.webp"
-        k960 = f"img/cas/{slug}/{nn}-960.webp"  # generated name kept for frontend chain parity
-        keys960.append(k1600)
-        print(f"{src.name} -> 480:{info['480']['bytes']}B 1600:{info['1600']['bytes']}B")
-        jobs.append((p480, k480)); jobs.append((p1600, k1600))
-        # also store a 960 reading variant from the same source (no upscale)
-        p960 = tmp / f"{nn}-960.webp"
-        from PIL import Image
-        im = Image.open(src).convert("RGB"); w, h = im.size; tw = min(960, w)
-        im.resize((tw, max(1, round(h * tw / w))), Image.LANCZOS).save(p960, "WEBP", quality=85, method=6)
-        jobs.append((p960, k960))
+        # Dual spec (2026-12-20): grid 960px/q86, reading 2000px/q90 capped
+        # at source width (never upscale). Both WebP method=6.
+        p960, p2000 = tmp / f"{nn}-960.webp", tmp / f"{nn}-2000.webp"
+        info = make_variants(src, p960, p2000)
+        k960 = f"img/cas/{slug}/{nn}-960.webp"
+        k2000 = f"img/cas/{slug}/{nn}-2000.webp"
+        keys960.append(k2000)
+        print(f"{src.name} -> 960:{info['960']['bytes']}B 2000:{info['2000']['bytes']}B")
+        jobs.append((p960, k960)); jobs.append((p2000, k2000))
 
     if args.dry_run:
         print(f"DRY-RUN slug={slug} planned objects={len(jobs)} tmp={tmp}")
@@ -130,8 +125,8 @@ def main() -> int:
         "region": meta.get("region") or "", "description": meta.get("description") or "",
         "metaLine": " · ".join(x for x in [meta.get("designer"), meta.get("location"), str(meta.get("year") or "")] if x),
         "tags": meta.get("tags") or [meta.get("type") or "其他"],
-        "images960": keys960,  # detail-preferred keys (1600 variants)
-        "thumb400": f"img/cas/{slug}/01-480.webp",
+        "images960": keys960,  # detail-preferred keys (2000 variants)
+        "thumb400": f"img/cas/{slug}/01-960.webp",
         "legacyUrl": f"/cases/cas/{slug}/",
         "source": "publish_case.py",
     }

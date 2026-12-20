@@ -100,16 +100,17 @@ def main() -> int:
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
-      else if (cur.includes('-480.webp')) cand = ['-400.webp', '-960.webp', '-1600.webp'];
-      else if (cur.includes('-400.webp')) cand = ['-960.webp', '-1600.webp'];
-      else if (cur.includes('-960.webp')) cand = ['-1600.webp'];
+      if (cur.includes('-2000.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
+      else if (cur.includes('-960.webp')) cand = ['-400.webp'];
+      else if (cur.includes('-400.webp')) cand = ['-960.webp'];
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1600)\\.webp$/, next);
+        imgEl.src = cur.replace(/-(480|400|960|1600|2000)\\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -123,7 +124,7 @@ def main() -> int:
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };"""
     new_detail_img = """      img.style.opacity = '0.25';
-      img.onerror = () => { const u = (p.images[idx] || '').replace('-1600.webp', '-960.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
+      img.onerror = () => { const u = (p.images[idx] || '').replace('-2000.webp', '-960.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };"""
     if old_detail_img not in html:
@@ -169,6 +170,50 @@ def main() -> int:
         print("FATAL: essay-related block not found"); return 1
     html = html.replace(old_ref, new_ref, 1)
     print("ok: essay-related")
+
+    # 12. Bugfix: detail merge must be shared with setDetailImage/openLightbox,
+    # which re-read the project by id. Without this they saw the light record
+    # (single 480 image) and every detail image broke.
+    old_merge = "      if (__detail) p = { ...p, ...__detail };"
+    if old_merge not in html:
+        print("FATAL: detail merge line not found"); return 1
+    html = html.replace(old_merge, old_merge + "\n      state.detailProject = p;", 1)
+    print("ok: detailProject-store")
+
+    old_sdi = "      const p = PROJECTS.find(x => x.id === state.activeProjectId);\n      if (!p || !p.images[idx]) return;"
+    if old_sdi not in html:
+        print("FATAL: setDetailImage source line not found"); return 1
+    html = html.replace(old_sdi, "      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);\n      if (!p || !p.images[idx]) return;", 1)
+    print("ok: setDetailImage-source")
+
+    old_thumb = '<img src="${url}" alt="" class="w-full h-full object-cover" />'
+    if old_thumb not in html:
+        print("FATAL: detail thumb template not found"); return 1
+    html = html.replace(old_thumb, '<img src="${(p.images960 && p.images960[idx]) || url}" onerror="handleImgError(this)" alt="" class="w-full h-full object-cover" />', 1)
+    print("ok: detail-thumbs-960")
+
+    old_lb = """      const p = PROJECTS.find(x => x.id === state.activeProjectId);
+      if (!p) return;
+      document.getElementById('lightbox-img').src = p.images[state.activeImageIndex];"""
+    new_lb = """      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
+      if (!p || !p.images[state.activeImageIndex]) return;
+      const lbImg = document.getElementById('lightbox-img');
+      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-960.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
+      lbImg.src = p.images[state.activeImageIndex];"""
+    if old_lb not in html:
+        print("FATAL: openLightbox block not found"); return 1
+    html = html.replace(old_lb, new_lb, 1)
+    print("ok: lightbox-source")
+
+    old_hover = """        img.style.opacity = '0.4';
+        img.src = p.images[0];"""
+    if old_hover in html:
+        html = html.replace(old_hover, """        img.style.opacity = '0.4';
+        img.onerror = () => handleImgError(img, p.title);
+        img.src = p.images[0];""", 1)
+        print("ok: hover-preview-onerror")
+    else:
+        print("WARN: hover preview block not found, skipping")
 
     DST.parent.mkdir(parents=True, exist_ok=True)
     DST.write_text(html, encoding="utf-8")

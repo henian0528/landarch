@@ -76,7 +76,7 @@ def main() -> int:
             if re.search(r"[A-Za-z]", cand):
                 en_title = cand
         imgs960 = rec.get("images960") or []
-        first480 = img_url(variant(imgs960[0], 480)) if imgs960 else ""
+        first960 = img_url(variant(imgs960[0], 960)) if imgs960 else ""
         item = {
             "id": f"{i:03d}", "code": f"N° {i:03d}", "slug": slug,
             "title": rec["title"], "enTitle": en_title,
@@ -86,18 +86,18 @@ def main() -> int:
             "category": rec.get("type") or tile.get("type") or "其他",
             "area": "",
             "tags": [t for t in [rec.get("type"), rec.get("region")] if t],
-            "images": [first480] if first480 else [],
+            "images": [first960] if first960 else [],
         }
         light.append(item)
-        detail_imgs = []
-        for k in imgs960:
-            detail_imgs.append(img_url(variant(k, 1600)))
+        # Detail-preferred keys as stored: legacy recs carry -960 (their max),
+        # publish_case recs carry -2000. Use as-is so no 404-first requests.
+        detail_imgs = [img_url(k) for k in imgs960]
         details.append({
             **item,
             "note": rec.get("description") or "",
             "metaLine": rec.get("metaLine") or "",
             "images": detail_imgs,
-            "images960": [img_url(k) for k in imgs960],
+            "images960": [img_url(variant(k, 960)) for k in imgs960],
             "legacyThumb400": img_url(rec["thumb400"]) if rec.get("thumb400") else "",
             "legacyUrl": rec.get("legacyUrl") or "",
         })
