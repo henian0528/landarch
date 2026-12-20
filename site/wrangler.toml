@@ -20,6 +20,7 @@ directory = "./public"
 # --- Production environment (do not deploy until user accepts preview) ---
 [env.production]
 name = "landarch"
+routes = [{ pattern = "landarch.top", custom_domain = true }]
 
 [env.production.assets]
 directory = "./public"

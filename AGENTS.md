@@ -40,7 +40,7 @@
 
 | 资源 | 对象 | 说明 |
 |---|---|---|
-| Workers（正式） | `landarch` | 正式站，**未经预览验收禁止部署** |
+| Workers（正式） | `landarch` | 正式站。2026-12-20 已部署新版（version `83f3cbeb-f755-4b20-b487-58f8db91f06e`，custom domain `landarch.top`，689 assets）；此前预览验收通过后才上线。回退：`npx wrangler rollback --env production` 或控制台 Deployments 切回上一版本（旧正式锚点见第 6 节） |
 | Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview`。2026-12-20 已多次部署，最新 version `6b0f41d4-8af5-42da-98f5-36e48af858f9`（https://landarch-preview.landarch-zw.workers.dev） |
 | R2 | 桶 `landarch-cas-img` | 全部案例图片对象。2026-12-20 API 实测：**23,230 个对象、1,650,134,750 字节（1,650 MB / 1.537 GiB）**，距 10 GB 免费存储约剩 8.4 GB；其中当前站点引用对象 8,855 个（400/960），其余为桶内既有变体/原图等，**只增不删、禁止整桶清空/覆盖**。手账图片已迁至 `img/cas/handbooks/<slug>/`（48 文件，960+1600，immutable 缓存） |
 | R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
@@ -98,7 +98,7 @@ python tools\backfill_webp.py --confirm-write          # 正式补齐（分批�
 
 ## 7. 已知留项（不得当作已完成宣传）
 
-1. `img.landarch.top` 已于 2026-12-20 绑定并验证 Active（ownership/ssl 均 active；HTTPS 老图 200 `image/webp`，字节数与桶内对象一致）。注：经本机 Bot 代理（10808）的 HTTPS 对新子域握手失败而 HTTP 正常，属本地代理环节问题，浏览器/运行时直连正常；上线验收以浏览器实测为准。纯静态 Assets 部署不带 `binding`（wrangler 4.176 assets-only 限制），`wrangler.toml` 已按此配置。
+1. `img.landarch.top` 已于 2026-12-20 绑定并验证 Active（ownership/ssl 均 active；HTTPS 老图 200 `image/webp`，字节数与桶内对象一致）。注：经本机 Bot 代理（10808）的 HTTPS 对新子域握手失败而 HTTP 正常，属本地代理环节问题，浏览器/运行时直连正常；上线验收以浏览器实测为准。纯静态 Assets 部署不带 `binding`（wrangler 4.176 assets-only 限制），`wrangler.toml` 已按此配置。存量老图浏览器缓存仍为源站默认 4 小时（`max-age=14400`）：1 年浏览器/边缘缓存需在控制台为 `img.landarch.top` 建 Cache Rule（现令牌缺 Cache Rules 权限，API 返回未授权）；新上传对象已自带 immutable 1 年头，不依赖该规则。
 2. 全量回填：新双档逻辑已实跑首页前 6 条＋N001 共 47 图（960 既有不重编码、2000 因源宽 ≤960 全部跳过不拉伸，零上传零删除）；全量执行仍用 `--confirm-write` 分批并核对 `tools/.backfill-state.json`，旧案例无更高源可补，2000 档只对未来新发且源宽 ≥2000 的图生效。
 3. Google Fonts 外链仍在定稿源中（国内首屏风险）：正式部署前评估自托管子集，替换只许换字体加载方式，不许改字体栈与版式。
 4. 手账配图已迁 R2 并在阅读层按原文顺序渲染全部正文插图（960 显示、1600 灯箱，图注已剥离来源/许可字样）；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。手账共 11 篇（2026-12-20）：N01–N07 由旧站迁移，N08–N11（沃勒维孔特、岐江与群力、高线、雪铁龙公园·动态花园）由本地深度档案摄取（`tools/ingest_local_handbooks.py`，剥离资料来源/许可段与图注来源、引用标记）并迁图入 R2 后合入；本地原档案仍在 `D:\景观思想库\案例资料\` 只读保留。
