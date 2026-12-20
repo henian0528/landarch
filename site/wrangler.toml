@@ -8,7 +8,6 @@ compatibility_date = "2026-12-01"
 
 [assets]
 directory = "./public"
-binding = "ASSETS"
 
 # --- Preview environment (Step 5 target; carries noindex via public/_headers) ---
 [env.preview]
@@ -17,7 +16,6 @@ workers_dev = true
 
 [env.preview.assets]
 directory = "./public"
-binding = "ASSETS"
 
 # --- Production environment (do not deploy until user accepts preview) ---
 [env.production]
@@ -25,7 +23,6 @@ name = "landarch"
 
 [env.production.assets]
 directory = "./public"
-binding = "ASSETS"
 
 # Custom-domain routes for production are attached in the dashboard /
 # `wrangler deploy --env production` step once preview is accepted:

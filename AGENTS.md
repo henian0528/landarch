@@ -41,7 +41,7 @@
 | 资源 | 对象 | 说明 |
 |---|---|---|
 | Workers（正式） | `landarch` | 正式站，**未经预览验收禁止部署** |
-| Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview` |
+| Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview`。2026-12-20 已部署（689 assets，version `c3e9038c-05d8-4cb4-969d-4ab22018498d`，https://landarch-preview.landarch-zw.workers.dev） |
 | R2 | 桶 `landarch-cas-img` | 全部案例图片对象（既有约 8,855 个被引用对象，如 `img/cas/<slug>/01-400.webp`、`01-960.webp`）。**只增不删、禁止整桶清空/覆盖** |
 | R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
 | Pages / D1 / KV | 未使用 | 数据走静态分片 JSON；扩到数万仍不够快时再评估 D1 检索，不要预设已接入 |
@@ -97,7 +97,7 @@ python tools\backfill_webp.py --confirm-write          # 正式补齐（分批�
 
 ## 7. 已知留项（不得当作已完成宣传）
 
-1. Step 0 的 `img.landarch.top` 绑定与生效验证：以授权后命令行实测结果为准（见提交记录）；绑定完成前前端图片走回退链。
+1. `img.landarch.top` 已于 2026-12-20 绑定并验证 Active（ownership/ssl 均 active；HTTPS 老图 200 `image/webp`，字节数与桶内对象一致）。注：经本机 Bot 代理（10808）的 HTTPS 对新子域握手失败而 HTTP 正常，属本地代理环节问题，浏览器/运行时直连正常；上线验收以浏览器实测为准。纯静态 Assets 部署不带 `binding`（wrangler 4.176 assets-only 限制），`wrangler.toml` 已按此配置。
 2. 全量回填：仅干跑过 3 组；全量 480/1600 补齐需 `--confirm-write` 分批执行并核对状态文件。
 3. Google Fonts 外链仍在定稿源中（国内首屏风险）：正式部署前评估自托管子集，替换只许换字体加载方式，不许改字体栈与版式。
 4. 手账配图仍引用旧站路径，迁入 R2 `img` 域名待做；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。
