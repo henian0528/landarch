@@ -27,3 +27,6 @@ data/new-cases/*.tmp
 .tmp/
 
 .playwright-mcp/
+
+tools/.handbook-tmp/
+tools/.handbook-migrate-state.json

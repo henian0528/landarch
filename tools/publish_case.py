@@ -19,9 +19,12 @@ state / .env only; nothing secret is read or printed here.
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+
+NPX = shutil.which("npx") or "npx.cmd"
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -53,13 +56,13 @@ def make_variants(src: Path, out480: Path, out1600: Path) -> dict:
 
 
 def wrangler_put(local: Path, key: str) -> dict:
-    base = ["npx", "wrangler", "r2", "object", "put", f"{BUCKET}/{key}",
+    base = [NPX, "wrangler", "r2", "object", "put", f"{BUCKET}/{key}",
             f"--file={local}", "--remote", "--content-type=image/webp"]
-    r = subprocess.run(base + [f"--cache-control={CACHE}"], capture_output=True, text=True, timeout=600)
+    r = subprocess.run(base + [f"--cache-control={CACHE}"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if r.returncode == 0:
         return {"key": key, "cache_control": "set"}
     # older wrangler without --cache-control: retry bare and say so loudly.
-    r2 = subprocess.run(base, capture_output=True, text=True, timeout=600)
+    r2 = subprocess.run(base, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if r2.returncode != 0:
         raise RuntimeError(f"wrangler put failed for {key}: {(r2.stderr or r2.stdout)[-300:]}")
     return {"key": key, "cache_control": "NOT SET (wrangler lacks flag; fix via S3 put)"}
@@ -84,7 +87,7 @@ def main() -> int:
         print("meta.json needs at least: title"); return 1
 
     if not args.dry_run:
-        who = subprocess.run(["npx", "wrangler", "whoami"], capture_output=True, text=True, timeout=180)
+        who = subprocess.run([NPX, "wrangler", "whoami"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         if "not authenticated" in (who.stdout + who.stderr).lower():
             print("wrangler not logged in: run `npx wrangler login` first (Step 0)."); return 1
 

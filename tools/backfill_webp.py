@@ -21,8 +21,11 @@ tools/.backfill-state.json. Bulk write requires --confirm-write.
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
+
+NPX = shutil.which("npx") or "npx.cmd"
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import quote
@@ -35,11 +38,11 @@ KEY_RE = re.compile(r"^img/cas/(?P<slug>[^/]+)/(?P<nn>\d+)-(?P<w>480|400|960|160
 
 
 def wrangler_put(local: Path, key: str) -> None:
-    base = ["npx", "wrangler", "r2", "object", "put", f"{BUCKET}/{key}",
+    base = [NPX, "wrangler", "r2", "object", "put", f"{BUCKET}/{key}",
             f"--file={local}", "--remote", "--content-type=image/webp"]
-    r = subprocess.run(base + [f"--cache-control={CACHE}"], capture_output=True, text=True, timeout=600)
+    r = subprocess.run(base + [f"--cache-control={CACHE}"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
     if r.returncode != 0:
-        r2 = subprocess.run(base, capture_output=True, text=True, timeout=600)
+        r2 = subprocess.run(base, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
         if r2.returncode != 0:
             raise RuntimeError(f"put failed {key}: {(r2.stderr or r2.stdout)[-200:]}")
         print(f"WARNING cache-control flag unsupported for {key}")
@@ -49,7 +52,7 @@ def download(url: str, dest: Path) -> bool:
     dest.parent.mkdir(parents=True, exist_ok=True)
     for host_path in [url]:
         r = subprocess.run(["curl.exe", "-sS", "--retry", "2", "-x", "socks5h://127.0.0.1:10808",
-                            "-o", str(dest), host_path], capture_output=True, text=True, timeout=300)
+                            "-o", str(dest), host_path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         if dest.exists() and dest.stat().st_size > 1000 and r.returncode == 0:
             return True
     return False

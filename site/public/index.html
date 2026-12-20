@@ -1548,6 +1548,14 @@
       `).join('');
     }
 
+    function openEssayLightbox(imgEl) {
+      const lbImg = document.getElementById('lightbox-img');
+      const full = imgEl.dataset.full || imgEl.src;
+      lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
+      lbImg.src = full;
+      const lb = document.getElementById('lightbox-overlay');
+      lb.classList.remove('hidden'); lb.classList.add('flex');
+    }
     function openEssay(id) {
       const item = ESSAIS.find(e => e.id === id);
       if (!item) return;
@@ -1556,7 +1564,16 @@
       document.getElementById('essay-modal-tag').textContent = item.topic;
       document.getElementById('essay-modal-title').textContent = item.title;
       document.getElementById('essay-modal-img').src = item.thumb;
-      document.getElementById('essay-modal-body').innerHTML = item.body.map(p => `<p>${p}</p>`).join('');
+      const _bodyEl = document.getElementById('essay-modal-body');
+      if (item.blocks && item.blocks.length) {
+        _bodyEl.innerHTML = item.blocks.map(b => {
+          if (b.t === 'h') return `<h3 class="font-serif font-medium text-[16px] text-ink pt-2">${b.text}</h3>`;
+          if (b.t === 'fig') return `<figure class="my-2"><img src="${b.src}" data-full="${b.src1600 || b.src}" onerror="handleImgError(this)" onclick="openEssayLightbox(this)" alt="${(b.alt || '').replace(/"/g, '')}" loading="lazy" class="w-full h-auto rounded-sm border border-hairline cursor-zoom-in" /><figcaption class="text-xs text-muted mt-1.5 leading-relaxed">${b.caption || b.alt || ''}</figcaption></figure>`;
+          return `<p>${b.text}</p>`;
+        }).join('');
+      } else {
+        _bodyEl.innerHTML = item.body.map(p => `<p>${p}</p>`).join('');
+      }
       document.body.style.overflow = 'hidden';
       const ov = document.getElementById('essay-overlay');
       ov.scrollTop = 0;

@@ -215,6 +215,39 @@ def main() -> int:
     else:
         print("WARN: hover preview block not found, skipping")
 
+    # 13. Essay reading layer: render ordered blocks (figs inline + captions),
+    # fig click reuses the global lightbox. Fallback to flat body if no blocks.
+    old_essay_body = "      document.getElementById('essay-modal-body').innerHTML = item.body.map(p => `<p>${p}</p>`).join('');"
+    new_essay_body = """      const _bodyEl = document.getElementById('essay-modal-body');
+      if (item.blocks && item.blocks.length) {
+        _bodyEl.innerHTML = item.blocks.map(b => {
+          if (b.t === 'h') return `<h3 class="font-serif font-medium text-[16px] text-ink pt-2">${b.text}</h3>`;
+          if (b.t === 'fig') return `<figure class="my-2"><img src="${b.src}" data-full="${b.src1600 || b.src}" onerror="handleImgError(this)" onclick="openEssayLightbox(this)" alt="${(b.alt || '').replace(/"/g, '')}" loading="lazy" class="w-full h-auto rounded-sm border border-hairline cursor-zoom-in" /><figcaption class="text-xs text-muted mt-1.5 leading-relaxed">${b.caption || b.alt || ''}</figcaption></figure>`;
+          return `<p>${b.text}</p>`;
+        }).join('');
+      } else {
+        _bodyEl.innerHTML = item.body.map(p => `<p>${p}</p>`).join('');
+      }"""
+    if old_essay_body not in html:
+        print("FATAL: essay body render line not found"); return 1
+    html = html.replace(old_essay_body, new_essay_body, 1)
+    print("ok: essay-blocks-render")
+
+    old_open_essay = "    function openEssay(id) {"
+    new_open_essay = """    function openEssayLightbox(imgEl) {
+      const lbImg = document.getElementById('lightbox-img');
+      const full = imgEl.dataset.full || imgEl.src;
+      lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
+      lbImg.src = full;
+      const lb = document.getElementById('lightbox-overlay');
+      lb.classList.remove('hidden'); lb.classList.add('flex');
+    }
+    function openEssay(id) {"""
+    if html.count(old_open_essay) != 1:
+        print(f"FATAL: openEssay anchor count={html.count(old_open_essay)}"); return 1
+    html = html.replace(old_open_essay, new_open_essay, 1)
+    print("ok: essay-lightbox-helper")
+
     DST.parent.mkdir(parents=True, exist_ok=True)
     DST.write_text(html, encoding="utf-8")
     print(f"wrote {DST} bytes={len(html.encode('utf-8'))} (src chars={orig_len})")

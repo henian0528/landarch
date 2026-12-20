@@ -119,11 +119,24 @@ def main() -> int:
                 thumb = f"https://landarch.top/cases/{hb['slug']}/{src.lstrip('/')}" if not src.startswith("cases/") else f"https://landarch.top/{src.lstrip('/')}"
             if thumb:
                 break
+        blocks_out = []
+        for b in hb.get("blocks") or []:
+            if b.get("t") == "fig":
+                def mig(rel, slug=hb["slug"]):
+                    base = Path(rel).name if rel else ""
+                    return f"{IMG}/img/cas/handbooks/{slug}/{base}" if base else ""
+
+                blocks_out.append({**b, "src": mig(b.get("src")), "src1600": mig(b.get("src1600"))})
+            else:
+                blocks_out.append(b)
+        first_fig = next((b for b in blocks_out if b.get("t") == "fig"), None)
+        if first_fig:
+            thumb = first_fig["src"]
         essais.append({
             "id": f"N{int(hb['num']):02d}" if hb.get("num") else hb["slug"].upper(),
             "slug": hb["slug"], "date": "", "year": "", "topic": "案例手账",
             "title": title, "summary": (hb.get("dek") or hb.get("brief") or "")[:160],
-            "thumb": thumb, "body": body,
+            "thumb": thumb, "body": body, "blocks": blocks_out,
             "related": [hb["slug"]] if hb["slug"] in cas_slugs else [],
         })
     essais.sort(key=lambda e: e["id"])

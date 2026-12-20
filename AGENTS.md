@@ -41,8 +41,8 @@
 | 资源 | 对象 | 说明 |
 |---|---|---|
 | Workers（正式） | `landarch` | 正式站，**未经预览验收禁止部署** |
-| Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview`。2026-12-20 已部署（689 assets，version `c3e9038c-05d8-4cb4-969d-4ab22018498d`，https://landarch-preview.landarch-zw.workers.dev） |
-| R2 | 桶 `landarch-cas-img` | 全部案例图片对象（既有约 8,855 个被引用对象，如 `img/cas/<slug>/01-400.webp`、`01-960.webp`）。**只增不删、禁止整桶清空/覆盖** |
+| Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview`。2026-12-20 已多次部署，最新 version `6b0f41d4-8af5-42da-98f5-36e48af858f9`（https://landarch-preview.landarch-zw.workers.dev） |
+| R2 | 桶 `landarch-cas-img` | 全部案例图片对象。2026-12-20 API 实测：**23,230 个对象、1,650,134,750 字节（1,650 MB / 1.537 GiB）**，距 10 GB 免费存储约剩 8.4 GB；其中当前站点引用对象 8,855 个（400/960），其余为桶内既有变体/原图等，**只增不删、禁止整桶清空/覆盖**。手账图片已迁至 `img/cas/handbooks/<slug>/`（48 文件，960+1600，immutable 缓存） |
 | R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
 | Pages / D1 / KV | 未使用 | 数据走静态分片 JSON；扩到数万仍不够快时再评估 D1 检索，不要预设已接入 |
 
@@ -100,5 +100,6 @@ python tools\backfill_webp.py --confirm-write          # 正式补齐（分批�
 1. `img.landarch.top` 已于 2026-12-20 绑定并验证 Active（ownership/ssl 均 active；HTTPS 老图 200 `image/webp`，字节数与桶内对象一致）。注：经本机 Bot 代理（10808）的 HTTPS 对新子域握手失败而 HTTP 正常，属本地代理环节问题，浏览器/运行时直连正常；上线验收以浏览器实测为准。纯静态 Assets 部署不带 `binding`（wrangler 4.176 assets-only 限制），`wrangler.toml` 已按此配置。
 2. 全量回填：新双档逻辑已实跑首页前 6 条＋N001 共 47 图（960 既有不重编码、2000 因源宽 ≤960 全部跳过不拉伸，零上传零删除）；全量执行仍用 `--confirm-write` 分批并核对 `tools/.backfill-state.json`，旧案例无更高源可补，2000 档只对未来新发且源宽 ≥2000 的图生效。
 3. Google Fonts 外链仍在定稿源中（国内首屏风险）：正式部署前评估自托管子集，替换只许换字体加载方式，不许改字体栈与版式。
-4. 手账配图仍引用旧站路径，迁入 R2 `img` 域名待做；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。
-5. `cases-index.json` 当前约 270 KB（656 条）；扩到数万时需改为分片检索（page JSON 已生成，前端可切换）。
+4. 手账配图已迁 R2 并在阅读层按原文顺序渲染全部正文插图（960 显示、1600 灯箱，图注已剥离来源/许可字样）；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。未上站手账：N08–N11 在生产站不存在（404，旧预览已被新预览覆盖），但本地深度档案四篇齐备（`D:\景观思想库\案例资料\` 下 沃勒维孔特、岐江与群力、高线、动态花园_克莱芒，均含正文 MD＋图＋PDF），合计完整手账 7（已发布）＋4（本地待上），上站需按公开页规则剥离图注来源后经 `publish_case.py` 同等流程迁图入库。
+5. 来源与库存（2026-12-20 盘点）：656 条公开数据**不含来源网站字段**（公开页按规则剥离，全库检索 gooood/Landezine/ArchDaily 仅命中首页奖项/访谈外链，非案例来源），无法按域名回溯分布；49 个深度档案的 `sources-and-images.json` 来源以设计方/官方站为主（tclf.org 21、historicengland 10…）、照片以 Wikimedia Commons 为主。本机**未发现独立的「1000+ 推荐库」目录**；可清洗扩容的现成池为 GitHub 归档分支 `henian0528/henian:cursor/landscape-cases-archive-20261110-5814`（220 项目/2,130 媒体，zip 制式，未合 main），另有 `D:\bot-base\outputs\case-digest`（约两打日期案例，index.html+images 制式）与 gooood.py 小样输出（4 例）。扩容路径：克隆归档分支→按 slug/标题与 656 去重→补 meta.json→`publish_case.py` 入库。
+6. `cases-index.json` 当前约 270 KB（656 条）；扩到数万时需改为分片检索（page JSON 已生成，前端可切换）。

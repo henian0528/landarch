@@ -135,13 +135,42 @@ def parse_handbook(slug: str, html: str):
         seen.add(src)
         images.append({"src960": src, "alt": m.group(2)})
     num_m = re.search(r"CARNET DE CAS[^<]*<b>(\d+)</b>", html)
+
+    def clean_caption(s):
+        s = strip_tags(s or "")
+        s = re.split(r"[©]|CC BY|Wikimedia|摄影[:：]", s)[0].strip()
+        return s
+
+    # Ordered reading blocks: intro, then per section heading -> figure -> paras.
+    blocks = []
+    if why_m:
+        why_t = strip_tags(why_m.group(1))
+        if why_t:
+            blocks.append({"t": "p", "text": why_t})
+    for sm in re.finditer(r'<section class="case-sec"[^>]*>(.*?)</section>', html, re.S):
+        seg = sm.group(1)
+        for tm in re.finditer(r"<h2[^>]*>(.*?)</h2>|<figure class=\"case-fig\"[^>]*>(.*?)</figure>|<p[^>]*>(.*?)</p>", seg, re.S):
+            if tm.group(1) is not None:
+                blocks.append({"t": "h", "text": strip_tags(tm.group(1))})
+            elif tm.group(2) is not None:
+                fig = tm.group(2)
+                am = re.search(r'<a href="([^"]+)"[^>]*>\s*<img src="([^"]+)"[^>]*alt="([^"]*)"', fig, re.S)
+                capm = re.search(r"<figcaption[^>]*>(.*?)</figcaption>", fig, re.S)
+                if am:
+                    blocks.append({"t": "fig", "src1600": am.group(1), "src": am.group(2),
+                                   "alt": clean_caption(am.group(3)),
+                                   "caption": clean_caption(capm.group(1) if capm else "")})
+            elif tm.group(3) is not None:
+                txt = strip_tags(tm.group(3))
+                if txt:
+                    blocks.append({"t": "p", "text": txt})
     return {
         "slug": slug, "num": int(num_m.group(1)) if num_m else None,
         "title": strip_tags(title_m.group(1)) if title_m else slug,
         "enTitle": strip_tags(en_m.group(1)) if en_m else "",
         "dek": strip_tags(dek_m.group(1)) if dek_m else "",
         "brief": strip_tags(why_m.group(1)) if why_m else "",
-        "sections": sections, "images": images,
+        "sections": sections, "images": images, "blocks": blocks,
         "legacyUrl": f"/cases/{slug}/",
     }
 
