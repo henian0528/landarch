@@ -1,0 +1,18 @@
+{
+ "totalCases": 656,
+ "totalHandbooks": 7,
+ "primaryCategories": [
+  "全部",
+  "公园",
+  "驿站",
+  "庭园",
+  "街道"
+ ],
+ "extraCategories": [
+  "其他"
+ ],
+ "pageSize": 24,
+ "totalPages": 28,
+ "imgHost": "https://img.landarch.top",
+ "source": "data/backup-legacy (legacy production scrape 2026-12-20)"
+}

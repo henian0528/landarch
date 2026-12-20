@@ -1,0 +1,27 @@
+# Secrets — never commit (values live only in local .env, see .env.example)
+.env
+.env.*
+!.env.example
+
+# Cloudflare / build output
+.wrangler/
+site/node_modules/
+node_modules/
+site/public/assets/app.css
+
+# Python caches and tool state
+__pycache__/
+*.pyc
+tools/.backfill-state.json
+tools/.backfill-tmp/
+tools/.tmp-publish-*/
+
+# Local-only backups (legacy scrape incl. raw HTML; originals live in
+# D:\景观思想库 which is outside this repo) — data is re-derivable via
+# tools/scrape_legacy.py + tools/extract_legacy.py, images stay in R2.
+data/backup-legacy/
+data/new-cases/*.tmp
+
+# Logs / temp
+*.log
+.tmp/

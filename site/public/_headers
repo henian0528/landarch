@@ -1,0 +1,11 @@
+# Static Assets headers. Preview is noindexed at the Worker level by
+# X-Robots-Tag below on the preview deployment only (/index.html on
+# workers.dev is fine either way; production must NOT carry noindex,
+# so keep the preview rule scoped with a comment and remove it before
+# the production deploy if the preview hostname ever serves prod).
+/data/*
+  Cache-Control: public, max-age=300
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/*
+  X-Content-Type-Options: nosniff

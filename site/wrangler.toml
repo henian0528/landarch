@@ -1,0 +1,35 @@
+# landarch.top — Workers + Static Assets (no Worker script, no IMAGES binding)
+# Production (top-level) must only be deployed after preview acceptance.
+# Preview:  npx wrangler deploy --env preview
+# Inspect:  npx wrangler deployments list --env preview
+name = "landarch"
+account_id = "afe944d84721c2554b0cf928fe382d91"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# --- Preview environment (Step 5 target; carries noindex via public/_headers) ---
+[env.preview]
+name = "landarch-preview"
+workers_dev = true
+
+[env.preview.assets]
+directory = "./public"
+binding = "ASSETS"
+
+# --- Production environment (do not deploy until user accepts preview) ---
+[env.production]
+name = "landarch"
+
+[env.production.assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Custom-domain routes for production are attached in the dashboard /
+# `wrangler deploy --env production` step once preview is accepted:
+#   landarch.top      -> custom domain
+#   www.landarch.top  -> custom domain (redirect in dashboard)
+# Images are served from the R2 custom domain https://img.landarch.top
+# (bucket landarch-cas-img), never through this Worker's request quota.

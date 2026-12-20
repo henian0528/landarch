@@ -1,0 +1,19 @@
+{
+  "name": "landarch-site",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "build:data": "python ../tools/build_site_data.py",
+    "build:frontend": "python ../tools/build_frontend.py",
+    "build:css": "tailwindcss -i ./tailwind.input.css -o ./public/assets/app.css --minify",
+    "build": "npm run build:data && npm run build:frontend && npm run build:css",
+    "dev": "wrangler dev --port 8787",
+    "deploy:preview": "wrangler deploy --env preview",
+    "deploy:production": "wrangler deploy --env production"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17",
+    "wrangler": "^4.0.0"
+  }
+}

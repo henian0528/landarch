@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Step 2 (data): convert data/backup-legacy/json into the new site data shards.
+
+Outputs (site/public/data/):
+  meta.json                  totals + category lists
+  cases-index.json           light index for grid/search/sort (first paint)
+  cases/page-0001.json ...   24 records per page (same light records)
+  cases/<slug>.json          single-case detail (note/tags/full image urls)
+  essais.json                handbook records for the Essais view
+Image URLs point at https://img.landarch.top/<legacy key path>; the
+480/1600 WebP variants are preferred with 400/960 fallbacks handled in
+the frontend onerror chain, so not-yet-backfilled images never break.
+"""
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "data" / "backup-legacy" / "json"
+OUT = ROOT / "site" / "public" / "data"
+IMG = "https://img.landarch.top"
+PAGE = 24
+PRIMARY = ["全部", "公园", "驿站", "庭园", "街道"]
+EXTRA = ["其他"]
+
+
+def img_url(key: str) -> str:
+    return f"{IMG}/{key.lstrip('/')}"
+
+
+def variant(key: str, suffix: str) -> str:
+    """img/cas/<slug>/01-960.webp -> img/cas/<slug>/01-480.webp"""
+    return re.sub(r"-\d+\.webp$", f"-{suffix}.webp", key)
+
+
+def parse_location(meta_line: str, designer: str) -> str:
+    s = meta_line or ""
+    if designer and s.lower().startswith(designer.lower()):
+        s = s[len(designer):].strip()
+    parts = []
+    for seg in s.split("·"):
+        seg = seg.strip()
+        if re.fullmatch(r"(19|20)\d{2}", seg):
+            break
+        if seg:
+            parts.append(seg)
+    loc = " · ".join(parts).strip()
+    return loc or (meta_line or "")[:40]
+
+
+def main() -> int:
+    tiles = json.loads((SRC / "cases-index-raw.json").read_text(encoding="utf-8"))
+    index_html = (ROOT / "data" / "backup-legacy" / "raw" / "cases-cas-index.html").read_text(encoding="utf-8", errors="replace")
+    title_attr = {}
+    for m in re.finditer(r'<a class="tile" href="([^"]+)/"[^>]*title="([^"]*)"', index_html):
+        title_attr[m.group(1)] = m.group(2)
+
+    cases_dir = SRC / "cases"
+    light, details = [], []
+    merged = []
+    for tile in tiles:
+        rec = json.loads((cases_dir / f"{tile['slug']}.json").read_text(encoding="utf-8"))
+        merged.append((tile, rec))
+    new_dir = ROOT / "data" / "new-cases"
+    if new_dir.exists():
+        for f in sorted(new_dir.glob("*.json")):
+            rec = json.loads(f.read_text(encoding="utf-8"))
+            if rec.get("slug") and rec["slug"] not in {t["slug"] for t, _ in merged}:
+                merged.append(({"slug": rec["slug"], "type": rec.get("type"), "year": rec.get("year")}, rec))
+    for i, (tile, rec) in enumerate(merged, 1):
+        slug = tile["slug"]
+        attr_title = title_attr.get(slug, rec["title"])
+        en_title = ""
+        if " / " in attr_title:
+            cand = attr_title.split(" / ", 1)[-1].strip()
+            if re.search(r"[A-Za-z]", cand):
+                en_title = cand
+        imgs960 = rec.get("images960") or []
+        first480 = img_url(variant(imgs960[0], 480)) if imgs960 else ""
+        item = {
+            "id": f"{i:03d}", "code": f"N° {i:03d}", "slug": slug,
+            "title": rec["title"], "enTitle": en_title,
+            "designer": rec.get("designer") or "",
+            "location": parse_location(rec.get("metaLine") or tile.get("metaLine") or "", rec.get("designer") or ""),
+            "year": rec.get("year") or tile.get("year") or 0,
+            "category": rec.get("type") or tile.get("type") or "其他",
+            "area": "",
+            "tags": [t for t in [rec.get("type"), rec.get("region")] if t],
+            "images": [first480] if first480 else [],
+        }
+        light.append(item)
+        detail_imgs = []
+        for k in imgs960:
+            detail_imgs.append(img_url(variant(k, 1600)))
+        details.append({
+            **item,
+            "note": rec.get("description") or "",
+            "metaLine": rec.get("metaLine") or "",
+            "images": detail_imgs,
+            "images960": [img_url(k) for k in imgs960],
+            "legacyThumb400": img_url(rec["thumb400"]) if rec.get("thumb400") else "",
+            "legacyUrl": rec.get("legacyUrl") or "",
+        })
+
+    essais = []
+    cas_slugs = {c["slug"] for c in light}
+    for f in sorted((SRC / "handbooks").glob("*.json")):
+        hb = json.loads(f.read_text(encoding="utf-8"))
+        title = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", hb.get("title") or hb["slug"])
+        body = []
+        for sec in hb.get("sections") or []:
+            if sec.get("heading"):
+                body.append(sec["heading"])
+            body.extend(sec.get("paras") or [])
+        thumb = ""
+        for im in hb.get("images") or []:
+            src = im.get("src960") or ""
+            if src and not src.startswith("http"):
+                thumb = f"https://landarch.top/cases/{hb['slug']}/{src.lstrip('/')}" if not src.startswith("cases/") else f"https://landarch.top/{src.lstrip('/')}"
+            if thumb:
+                break
+        essais.append({
+            "id": f"N{int(hb['num']):02d}" if hb.get("num") else hb["slug"].upper(),
+            "slug": hb["slug"], "date": "", "year": "", "topic": "案例手账",
+            "title": title, "summary": (hb.get("dek") or hb.get("brief") or "")[:160],
+            "thumb": thumb, "body": body,
+            "related": [hb["slug"]] if hb["slug"] in cas_slugs else [],
+        })
+    essais.sort(key=lambda e: e["id"])
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "cases").mkdir(parents=True, exist_ok=True)
+    total = len(light)
+    meta = {"totalCases": total, "totalHandbooks": len(essais),
+            "primaryCategories": PRIMARY, "extraCategories": EXTRA,
+            "pageSize": PAGE, "totalPages": (total + PAGE - 1) // PAGE,
+            "imgHost": IMG, "source": "data/backup-legacy (legacy production scrape 2026-12-20)"}
+    (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (OUT / "cases-index.json").write_text(json.dumps(
+        {"total": total, "primaryCategories": PRIMARY, "extraCategories": EXTRA, "items": light},
+        ensure_ascii=False), encoding="utf-8")
+    for p in range(meta["totalPages"]):
+        chunk = light[p * PAGE:(p + 1) * PAGE]
+        (OUT / "cases" / f"page-{p + 1:04d}.json").write_text(json.dumps(
+            {"page": p + 1, "totalPages": meta["totalPages"], "total": total, "items": chunk},
+            ensure_ascii=False), encoding="utf-8")
+    for d in details:
+        (OUT / "cases" / f"{d['slug']}.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+    (OUT / "essais.json").write_text(json.dumps({"total": len(essais), "items": essais}, ensure_ascii=False), encoding="utf-8")
+    print(f"cases={total} pages={meta['totalPages']} handbooks={len(essais)}")
+    print(f"cases-index bytes={(OUT / 'cases-index.json').stat().st_size}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

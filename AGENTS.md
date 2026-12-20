@@ -1,0 +1,104 @@
+# AGENTS.md — landarch.top 项目总说明书（2026-12-20 重写版）
+
+> 接手 `landarch.top` 前先读本文件和 `LANDARCH_HANDOFF.md`（历史审计，部分结论已被本文取代，以本文为准）。
+> 对话用中文，时间标 America/Los_Angeles。先给结论和可点链接，再补细节。
+> **正式发布红线：先部署预览站 `landarch-preview`，经站长明确验收后才可部署正式域 `landarch.top`。**
+> **数据红线：绝不清空/删除 R2 桶 `landarch-cas-img` 的任何现有对象；所有图片操作只增不删。**
+> **凭据红线：密钥只写本机 `.env`（已 gitignore），只用占位符 `<CF_API_TOKEN>` 等，严禁用密钥写代码、文档、截图或回复。**
+
+## 0. 本次架构变更（取代旧版「盒子」方案）
+
+- 原机器人盒子虚拟机（`/workspace/case-gasworks`）随会员到期停用，**自 2026-12-20 起以本机 Windows 为唯一开发与发布源头**：`D:\园境-landarch\`（下称「仓库根」）。
+- 代码同步备份到 GitHub 私有仓库（账号 `henian0528`，仓库名 `landarch`，以 `git remote -v` 实测为准）；默认分支 `main`。
+- 旧「贴纸架布局冻结」条款随旧 UI 一并退役（仅保留第 6 节历史锚点记录）。新 UI 标准见第 3 节，不得自行改版式/配色，不得在界面加任何技术角标、画幅标签或开发者说明文字。
+
+## 1. 项目定位与 content 规模（2026-12-20 实测）
+
+- 网站：个人独立站「园境 · Cao Zhengwen」，域名 **landarch.top**。结构：图册（Atlas，案例网格/目录）＋ 手账（Essais）＋ 图谱与简历（Graph & CV）三栏单页应用，详情走 `#/cas/<id>` 哈希路由。
+- **图册真实数据已全量打捞并核验：656 条，与交接档案口径一致**，分布：公园 155、庭园 147、街道 60、驿站 93、其他 201；国内 292、国外 364。原始抓取于 `data/backup-legacy/`（见第 4 节，只读底稿）。
+- **手账真实生产数据 7 篇**（N01 煤气厂公园 … N07 波特兰开放空间序列），正文已抽为结构化 JSON。预览站另有 4 篇（N08–N11）未进本次数据（正式生产只有 7 篇）。
+- 扩容目标（已确认）：从 656 条支撑到数万案例。数据层为静态分片 JSON（见第 2 节），首屏只拉轻量索引，详情按需拉单条，单页不再全量渲染。
+- 历史原型 `landarch-draft/`、`landarch-v2/`、`landarch-v3/` 与三个 `.tar.gz` 为旧稿，仅供对照，**不是部署源**。
+
+## 2. 技术架构与 Cloudflare 清单
+
+### 2.1 工程（仓库根 `site/`）
+
+- Cloudflare **Workers + Static Assets**，无 Worker 脚本逻辑、无框架（原生 HTML/CSS/JS）。
+- 定稿 UI 源文件：仓库根 `landarch.html`（纯白 #FFFFFF、Inter/Noto Serif SC/Noto Sans SC/JetBrains Mono、轻量微动效、三栏）。工程化产物经 `tools/build_frontend.py` 生成 `site/public/index.html`（仅数据层替换，版式/文案/动效不动）；`tools/build_site_data.py` 从底稿生成下列数据文件：
+  - `site/public/data/meta.json`：总量、分类、分页参数；
+  - `site/public/data/cases-index.json`：656 条轻量索引（id/code/slug/title/enTitle/designer/location/year/category/tags/首图480），当前约 270 KB；
+  - `site/public/data/cases/page-0001.json … page-0028.json`：每页 24 条轻量记录（同上分片）；
+  - `site/public/data/cases/<slug>.json`：单条详情（note/tags/metaLine/1600 优先图片链，找不到回退 960）；
+  - `site/public/data/essais.json`：7 篇手账（id/date/topic/title/summary/thumb/body/related）。
+- 样式：`tools/build_frontend.py` 已把 Tailwind Play CDN 换成编译产物 `site/public/assets/app.css`（`npm run build:css`，约 20 KB，含定稿配色 tokens）。字体仍为 Google Fonts 外链（见第 7 节留项：正式部署前做自托管子集评估，国内访问优先）。
+- 构建命令（在 `site/`）：`npm install` → `npm run build`（= build:data + build:frontend + build:css）。本地预览：`npm run dev`（wrangler dev）或任意静态服务器指向 `site/public/`。
+- `site/wrangler.toml`：`name = "landarch"`，顶层为 production 配置；`[env.preview]` 的 Worker 名 `landarch-preview`（workers_dev）；两环境同用 `[assets] directory="./public"`。**已彻底移除 IMAGES 在线切图绑定**（避免免费版每月 5,000 次变图上限报错），图片改走 R2 自定义域名直出（见 2.2）。`account_id` 写在 wrangler.toml（非密钥）。
+- `site/public/_headers`：`/data/*` → `Cache-Control: public, max-age=300`；`/assets/*` → `max-age=31536000, immutable`；全局 `X-Content-Type-Options: nosniff`。
+
+### 2.2 Cloudflare 资源
+
+| 资源 | 对象 | 说明 |
+|---|---|---|
+| Workers（正式） | `landarch` | 正式站，**未经预览验收禁止部署** |
+| Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview` |
+| R2 | 桶 `landarch-cas-img` | 全部案例图片对象（既有约 8,855 个被引用对象，如 `img/cas/<slug>/01-400.webp`、`01-960.webp`）。**只增不删、禁止整桶清空/覆盖** |
+| R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
+| Pages / D1 / KV | 未使用 | 数据走静态分片 JSON；扩到数万仍不够快时再评估 D1 检索，不要预设已接入 |
+
+图片 URL 规则（前端实际使用）：列表首图 `https://img.landarch.top/img/cas/<slug>/<NN>-480.webp` → 失败回退 `NN-400.webp` → `NN-960.webp` → `NN-1600.webp` → 内联 SVG 占位（标题文字），**任何档位未生成都不会裂图**。详情大图优先 `NN-1600.webp`，回退 `NN-960.webp`。手账配图暂走旧站同源路径，迁 R2 列入留项。
+
+### 2.3 凭据
+
+- 优先 `npx wrangler login`（OAuth，浏览器一键授权），不要手动去后台建 Token。
+- 仅当批量操作确实超出 OAuth 时，用 `.env` 的 `<CLOUDFLARE_API_TOKEN>` / `<R2_ACCESS_KEY_ID>` / `<R2_SECRET_ACCESS_KEY>`（键结构见 `.env.example`，值只存本机 `.env`，不进 Git、不进聊天）。
+
+## 3. UI 标准（定稿，不许改丑、不许加角标）
+
+以仓库根 `landarch.html` 为最终视觉标准：纯白底 `#FFFFFF`、hairline `#EAEAEA`、墨色 `#111111`；Noto Serif SC 显示字体 + Inter/Noto Sans SC 正文 + JetBrains Mono 数字；sticky 导航（图册/手账/图谱与简历）；图册含分类胶囊、下拉、检索（`/` 快捷键）、排序、画廊网格/目录索引双视图、悬停阻尼预览、详情全屏层与灯箱；手账含主题/年份筛选与阅读层；图谱为 16 节点四轨 DAG。改版只许在数据层和性能层动手，版式、文案和微动效（入场 stagger ≤360ms、卡图 hover scale 1.035、胶囊滑动、DAG 流动虚线、`prefers-reduced-motion` 分支）不许改形。界面上不加任何技术角标、画幅标签、版本徽标或给开发者看的说明文字。
+
+## 4. 目录地图（当前机器）
+
+| 路径 | 用途 |
+|---|---|
+| `site/` | **正式新工程源码**（wrangler.toml、package.json、public/） |
+| `landarch.html` | 定稿 UI 设计源（build_frontend 的输入，改 UI 先改这里再重建） |
+| `tools/` | `scrape_legacy.py`（抓旧站原始资源）、`extract_legacy.py`（抽 656+7）、`build_site_data.py`、`build_frontend.py`、`publish_case.py`、`backfill_webp.py` |
+| `data/backup-legacy/` | 旧正式站只读底稿（raw HTML/JS/CSS、656 条 json、手账 json、引用对象清单 `r2-referenced-manifest.json`）。**被 .gitignore 排除，不进 GitHub**，可由两个抓取脚本重现 |
+| `data/new-cases/` | `publish_case.py` 产出的新案例记录（进 Git，由 build_site_data 合并） |
+| `D:\景观思想库\案例资料\` | 原始素材冷备份（仓库外，禁止整夹直发；公开页不展示来源/授权归档说明） |
+| `LANDARCH_HANDOFF.md` | 2026-12-19 历史审计（盒子时代结论已被本文取代部分以本文为准） |
+
+## 5. 发布与传图命令（全部本机执行）
+
+```powershell
+# 构建（在仓库根）
+npm --prefix site run build
+# 预览部署（必经，验收后才发正式）
+npx --prefix site wrangler deploy --env preview
+# 正式部署（仅站长明确同意后）
+npx --prefix site wrangler deploy --env production
+
+# 新案例发布：案例目录放源图 + meta.json{"title","designer","location","year","type","region","description","tags"?}
+python tools\publish_case.py <case_dir> [--slug <slug>] [--dry-run]
+# 离线生成 480(q82)+1600(q85)+960(q85) WebP，wrangler 传 R2（img/cas/<slug>/NN-*.webp）
+# Cache-Control: public, max-age=31536000, immutable；再 npm run build 并部署预览
+
+# 老图双档回填（只增不删、断点续传，状态 tools/.backfill-state.json）
+python tools\backfill_webp.py --dry-run --limit 3     # 先验
+python tools\backfill_webp.py --confirm-write          # 正式补齐（分批执行）
+```
+
+## 6. 回退基线与历史锚点
+
+- 新工程回退：`git revert <bad-commit>`（或 checkout 上一良好提交）→ `npm --prefix site run build` → 重新部署对应环境。Workers 侧亦可 `npx wrangler rollback` 或控制台切回上一 deployment。
+- 数据回退：R2 只增不删的回填对象可保留（前端优先链不受影响）；误删风险靠「禁止 delete」纪律 + 桶外底稿（`data/backup-legacy/` 本机与对象清单）兜底。
+- 历史锚点（旧正式站，仅作记录）：缓存版本 `20261116bf`，version_id `ae5059d4-532a-4334-8b60-ab8635ef4522`；旧预览至 `20261122sd`。首次新正式部署后，线上版本以 Cloudflare 控制台 Deployments 为准，旧 deployment 保留在列表中供必要时切回（切回前必须人工确认）。
+
+## 7. 已知留项（不得当作已完成宣传）
+
+1. Step 0 的 `img.landarch.top` 绑定与生效验证：以授权后命令行实测结果为准（见提交记录）；绑定完成前前端图片走回退链。
+2. 全量回填：仅干跑过 3 组；全量 480/1600 补齐需 `--confirm-write` 分批执行并核对状态文件。
+3. Google Fonts 外链仍在定稿源中（国内首屏风险）：正式部署前评估自托管子集，替换只许换字体加载方式，不许改字体栈与版式。
+4. 手账配图仍引用旧站路径，迁入 R2 `img` 域名待做；手账日期字段在旧站无结构化来源，当前为空、界面不展示伪造日期。
+5. `cases-index.json` 当前约 270 KB（656 条）；扩到数万时需改为分片检索（page JSON 已生成，前端可切换）。
