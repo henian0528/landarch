@@ -68,9 +68,16 @@ def main() -> int:
         merged.append((tile, rec))
     new_dir = ROOT / "data" / "new-cases"
     if new_dir.exists():
+        new_recs = []
         for f in sorted(new_dir.glob("*.json")):
             rec = json.loads(f.read_text(encoding="utf-8"))
-            if rec.get("slug") and rec["slug"] not in {t["slug"] for t, _ in merged}:
+            if rec.get("slug"):
+                new_recs.append(rec)
+        # tiered records carry rank (S desc -> A desc); unranked legacy appended after
+        new_recs.sort(key=lambda r: (0, r["rank"], r["slug"]) if isinstance(r.get("rank"), int) else (1, 0, r["slug"]))
+        known = {t["slug"] for t, _ in merged}
+        for rec in new_recs:
+            if rec["slug"] not in known:
                 merged.append(({"slug": rec["slug"], "type": rec.get("type"), "year": rec.get("year")}, rec))
     for i, (tile, rec) in enumerate(merged, 1):
         slug = tile["slug"]
