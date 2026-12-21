@@ -6,7 +6,7 @@
   "scripts": {
     "build:data": "python ../tools/build_site_data.py",
     "build:frontend": "python ../tools/build_frontend.py",
-    "build:css": "tailwindcss -i ./tailwind.input.css -o ./public/assets/app.css --minify",
+    "build:css": "tailwindcss -i ./tailwind.input.css -o ./public/assets/app-20261221.css --minify",
     "build": "npm run build:data && npm run build:frontend && npm run build:css",
     "dev": "wrangler dev --port 8787",
     "deploy:preview": "wrangler deploy --env preview",

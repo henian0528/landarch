@@ -3,7 +3,7 @@
 site/public/index.html without changing its layout, style or copy.
 
 Surgical, asserted replacements only:
-- Tailwind Play CDN -> compiled /assets/app.css (build:css)
+- Tailwind Play CDN -> compiled /assets/app-YYYYMMDD.css (build:css; versioned filename because /assets/* is cached immutable)
 - hardcoded PROJECTS/ESSAIS -> fetched JSON (light index + lazy detail)
 - image onerror chain -> 480 -> 400 -> 960 -> 1600 -> inline SVG placeholder
 - category bar / counters / essay sidebar driven by data
@@ -35,7 +35,7 @@ def main() -> int:
 
     # 1. Tailwind CDN -> compiled stylesheet; drop the runtime config script.
     html = sub(html, r'<script src="https://cdn\.tailwindcss\.com"></script>',
-               '<link rel="stylesheet" href="/assets/app.css" />', "tailwind-cdn")
+               '<link rel="stylesheet" href="/assets/app-20261221.css" />', "tailwind-cdn")
     html = sub(html, r"<script>\s*tailwind\.config = \{.*?\};\s*</script>", "", "tailwind-config", re.S)
 
     # 2. Categories default to the legacy taxonomy (meta.json overrides at runtime).
