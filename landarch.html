@@ -339,6 +339,9 @@
           <button id="nav-essais" onclick="switchTab('essais')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
             手账 <span class="hidden sm:inline text-muted font-normal ml-1">Essais</span>
           </button>
+          <button id="nav-drawings" onclick="switchTab('drawings')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
+            设计图 <span class="hidden sm:inline text-muted font-normal ml-1">Drawings</span>
+          </button>
           <button id="nav-cv" onclick="switchTab('cv')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
             图谱 / 关于 <span class="hidden sm:inline text-muted font-normal ml-1">Graph & CV</span>
           </button>
@@ -521,6 +524,47 @@
             <div id="essay-related-cases" class="space-y-2.5"></div>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 2.5: 设计图 DRAWINGS                                  -->
+    <!-- ======================================================== -->
+    <section id="view-drawings" class="hidden pb-16">
+      <div class="pt-5 pb-3.5">
+        <p class="tabular text-[11px] tracking-[0.12em] text-muted uppercase mb-1">
+          DRAWINGS · PLAN / SECTION / AXONOMETRIC / ANALYSIS / RENDERING / DETAIL
+        </p>
+        <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <h2 class="cn-display text-[28px] text-ink">设计图</h2>
+            <p class="text-sm text-stone">总平、剖面、轴测、分析图、效果图与节点</p>
+          </div>
+          <div class="tabular text-[11px] text-stone shrink-0">
+            <span id="drawings-count" class="text-ink font-medium">0</span> / <span id="drawings-total">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-b border-hairline py-2.5 mb-6">
+        <div id="drawings-filters" class="flex items-center gap-1.5 flex-wrap">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <div class="pb-6">
+        <div id="drawings-grid" class="columns-2 md:columns-3 xl:columns-4 gap-[22px]">
+          <!-- Populated by JS -->
+        </div>
+        <div id="drawings-empty" class="hidden py-20 text-center">
+          <p class="font-serif text-base text-stone">暂无设计图</p>
+        </div>
+      </div>
+
+      <div class="text-center pb-4">
+        <button id="drawings-more" onclick="loadMoreDrawings()" class="tactile-btn hidden text-xs tabular bg-surface border border-hairline px-4 py-1.5 rounded hover:border-ink">
+          加载更多
+        </button>
       </div>
     </section>
 
@@ -1163,7 +1207,17 @@
       essayYear: '全部',
       activeTrack: 'all',
       selectedNodeId: 'V2',
-      hoveredNodeId: null
+      hoveredNodeId: null,
+      drawingCategory: 'all',
+      drawingsManifest: null,
+      drawingsPromise: null,
+      drawingsItems: [],
+      drawingsPage: 0,
+      drawingsLoading: false,
+      drawingActive: false,
+      activeDrawingId: null,
+      drawingPendingId: null,
+      drawingZoom: false
     };
 
     // Damped rAF cursor preview state
@@ -1182,6 +1236,7 @@
       renderAtlas();
       renderEssaisSidebar();
       renderEssaisList();
+      initDrawings();
       renderTrackTabs();
       renderDAG();
       renderNodeInspector(state.selectedNodeId);
@@ -1239,6 +1294,9 @@
           } else if (state.moreOpen) {
             closeMoreDropdown();
           }
+        } else if (state.drawingActive && !isTyping) {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); navigateDrawing(-1); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); navigateDrawing(1); }
         } else if (state.activeProjectId && !isTyping) {
           if (e.key === 'ArrowLeft') { e.preventDefault(); navigateDetail(-1); }
           if (e.key === 'ArrowRight') { e.preventDefault(); navigateDetail(1); }
@@ -1246,12 +1304,22 @@
       });
 
       window.addEventListener('hashchange', handleHashRoute);
+      const lbImg = document.getElementById('lightbox-img');
+      if (lbImg) lbImg.addEventListener('click', toggleDrawingZoom);
     }
 
     function handleHashRoute() {
-      const match = window.location.hash.match(/^#\/cas\/(\d{3})$/);
-      if (match) {
-        const found = PROJECTS.find(p => p.id === match[1]);
+      const drawingMatch = window.location.hash.match(/^#\/drawings\/([a-z0-9]+)$/);
+      const casMatch = window.location.hash.match(/^#\/cas\/(\d{3})$/);
+      if (drawingMatch) {
+        state.drawingPendingId = drawingMatch[1];
+        if (state.activeTab !== 'drawings') switchTab('drawings');
+        openDrawingById(drawingMatch[1]);
+      } else if (window.location.hash.startsWith('#/drawings')) {
+        if (state.activeTab !== 'drawings') switchTab('drawings');
+        if (state.drawingActive) closeDrawingLightbox(false);
+      } else if (casMatch) {
+        const found = PROJECTS.find(p => p.id === casMatch[1]);
         if (found) openDetail(found.id, false);
       } else if (state.activeProjectId) {
         closeDetail(false);
@@ -1291,7 +1359,7 @@
     // ==================== NAVIGATION ====================
     function switchTab(tab) {
       state.activeTab = tab;
-      ['atlas', 'essais', 'cv'].forEach(t => {
+      ['atlas', 'essais', 'drawings', 'cv'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
         const navBtn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -1309,6 +1377,10 @@
         updateCatPillSlider();
         updateViewThumbSlider();
       });
+      if (tab === 'drawings') {
+        requestAnimationFrame(updateNavIndicator);
+        if (!state.drawingsItems.length && !state.drawingsLoading) loadDrawingShard(true);
+      }
     }
 
     function resetToAtlas() {
@@ -1645,6 +1717,208 @@
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.add('hidden');
       lb.classList.remove('flex');
+      resetDrawingZoom();
+      if (state.drawingActive) closeDrawingLightbox(true);
+    }
+
+    // ==================== DRAWINGS ====================
+    const DRAWING_CATEGORIES = [
+      { slug: 'all', label: '全部' },
+      { slug: 'plan', label: '总平' },
+      { slug: 'section', label: '剖面' },
+      { slug: 'axonometric', label: '轴测' },
+      { slug: 'analysis', label: '分析图' },
+      { slug: 'rendering', label: '效果图' },
+      { slug: 'detail', label: '节点' }
+    ];
+
+    function initDrawings() {
+      state.drawingsPromise = (async () => {
+        try {
+          const r = await fetch('data/drawings/manifest.json');
+          state.drawingsManifest = r.ok ? await r.json() : null;
+        } catch (e) { state.drawingsManifest = null; }
+        renderDrawingFilters();
+        updateDrawingCounts();
+        const empty = document.getElementById('drawings-empty');
+        if (empty) empty.classList.toggle('hidden', !!(state.drawingsManifest && state.drawingsManifest.total > 0));
+        if (state.drawingPendingId) openDrawingById(state.drawingPendingId);
+        return state.drawingsManifest;
+      })();
+      return state.drawingsPromise;
+    }
+
+    function renderDrawingFilters() {
+      const container = document.getElementById('drawings-filters');
+      if (!container) return;
+      container.innerHTML = DRAWING_CATEGORIES.map(c => {
+        const active = state.drawingCategory === c.slug;
+        return `<button onclick="selectDrawingCategory('${c.slug}')" class="tactile-btn px-2.5 py-1 rounded text-xs border ${active ? 'bg-ink text-white border-ink font-medium' : 'bg-surface border-hairline text-stone hover:border-ink hover:text-ink'}">${c.label}</button>`;
+      }).join('');
+    }
+
+    function updateDrawingCounts() {
+      const totalEl = document.getElementById('drawings-total');
+      const countEl = document.getElementById('drawings-count');
+      const group = state.drawingsManifest && state.drawingsManifest.groups
+        ? state.drawingsManifest.groups[state.drawingCategory === 'all' ? 'all' : state.drawingCategory] : null;
+      if (totalEl) totalEl.textContent = group ? group.count : (state.drawingsManifest ? state.drawingsManifest.total : 0);
+      if (countEl) countEl.textContent = state.drawingsItems.length;
+    }
+
+    async function selectDrawingCategory(slug) {
+      state.drawingCategory = slug;
+      state.drawingsItems = [];
+      state.drawingsPage = 0;
+      document.getElementById('drawings-grid').innerHTML = '';
+      renderDrawingFilters();
+      updateDrawingCounts();
+      await loadDrawingShard(true);
+    }
+
+    async function loadDrawingShard(reset) {
+      if (state.drawingsLoading) return;
+      if (!state.drawingsManifest) await initDrawings();
+      const manifest = state.drawingsManifest;
+      if (!manifest) return;
+      const groupName = state.drawingCategory === 'all' ? 'all' : state.drawingCategory;
+      const group = manifest.groups && manifest.groups[groupName];
+      if (!group || state.drawingsPage >= group.shards.length) {
+        const more = document.getElementById('drawings-more');
+        if (more) more.classList.add('hidden');
+        return;
+      }
+      state.drawingsLoading = true;
+      try {
+        const r = await fetch(`data/drawings/${group.shards[state.drawingsPage]}`);
+        if (!r.ok) return;
+        const data = await r.json();
+        const items = data.items || [];
+        state.drawingsPage += 1;
+        const start = state.drawingsItems.length;
+        state.drawingsItems = state.drawingsItems.concat(items);
+        renderDrawingCards(items, start);
+      } catch (e) { console.warn('drawings shard load failed', e); }
+      state.drawingsLoading = false;
+      const more = document.getElementById('drawings-more');
+      if (more) more.classList.toggle('hidden', !(state.drawingsPage < group.shards.length));
+      updateDrawingCounts();
+    }
+
+    function loadMoreDrawings() { loadDrawingShard(false); }
+
+    function renderDrawingCards(items, startIndex) {
+      const grid = document.getElementById('drawings-grid');
+      if (!grid) return;
+      const perCategory = {};
+      state.drawingsItems.slice(0, startIndex).forEach(it => { perCategory[it.category] = (perCategory[it.category] || 0) + 1; });
+      grid.insertAdjacentHTML('beforeend', items.map((item, i) => {
+        perCategory[item.category] = (perCategory[item.category] || 0) + 1;
+        const no = String(perCategory[item.category]).padStart(2, '0');
+        const delay = Math.min(i * 22, 360);
+        const ratioStyle = (item.thumbWidth && item.thumbHeight) ? ` style="aspect-ratio:${item.thumbWidth}/${item.thumbHeight}"` : '';
+        return `
+          <figure onclick="openDrawing('${item.id}')" style="animation-delay:${delay}ms" class="card-stagger mb-[22px] break-inside-avoid group cursor-pointer">
+            <div class="bg-canvas border border-hairline rounded overflow-hidden"${ratioStyle}>
+              <img src="${item.thumbUrl}" alt="${item.category}" loading="lazy" onerror="handleImgError(this, '${item.category}')" class="w-full h-full object-contain block transition-transform duration-300 group-hover:scale-[1.02]" />
+            </div>
+            <figcaption class="pt-1.5 flex items-baseline justify-between text-[11px] tabular text-muted">
+              <span>${item.category}</span><span>${no}</span>
+            </figcaption>
+          </figure>`;
+      }).join(''));
+    }
+
+    async function openDrawingById(id) {
+      if (!state.drawingsManifest) await (state.drawingsPromise || initDrawings());
+      let item = state.drawingsItems.find(x => x.id === id);
+      let guard = 0;
+      while (!item && guard < 50) {
+        guard += 1;
+        const before = state.drawingsPage;
+        await loadDrawingShard(false);
+        if (state.drawingsPage === before && !state.drawingsLoading) break;
+        item = state.drawingsItems.find(x => x.id === id);
+      }
+      if (item) showDrawing(item);
+    }
+
+    function openDrawing(id) {
+      const item = state.drawingsItems.find(x => x.id === id);
+      if (!item) return;
+      showDrawing(item);
+      history.pushState(null, '', `#/drawings/${id}`);
+    }
+
+    function showDrawing(item) {
+      state.drawingActive = true;
+      state.activeDrawingId = item.id;
+      resetDrawingZoom();
+      const lbImg = document.getElementById('lightbox-img');
+      const full = item.fullUrl;
+      lbImg.onerror = () => {
+        const u = (full || '').replace('/full.webp', '/thumb.webp');
+        if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, item.category); lbImg.src = u; }
+      };
+      lbImg.dataset.full = full;
+      lbImg.alt = item.category;
+      lbImg.src = full;
+      const lb = document.getElementById('lightbox-overlay');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    async function navigateDrawing(step) {
+      const idx = state.drawingsItems.findIndex(x => x.id === state.activeDrawingId);
+      if (idx === -1) return;
+      let nextIdx = idx + step;
+      if (nextIdx >= state.drawingsItems.length) {
+        const before = state.drawingsPage;
+        await loadDrawingShard(false);
+        if (state.drawingsPage === before) nextIdx = 0;
+      }
+      if (nextIdx < 0) nextIdx = 0;
+      if (nextIdx >= state.drawingsItems.length) return;
+      showDrawing(state.drawingsItems[nextIdx]);
+      history.pushState(null, '', `#/drawings/${state.drawingsItems[nextIdx].id}`);
+    }
+
+    function closeDrawingLightbox(updateHash) {
+      state.drawingActive = false;
+      state.activeDrawingId = null;
+      resetDrawingZoom();
+      const lb = document.getElementById('lightbox-overlay');
+      if (lb) { lb.classList.add('hidden'); lb.classList.remove('flex'); }
+      if (updateHash && window.location.hash.startsWith('#/drawings/')) {
+        history.pushState(null, '', window.location.pathname + '#/drawings');
+      }
+    }
+
+    function resetDrawingZoom() {
+      state.drawingZoom = false;
+      const lbImg = document.getElementById('lightbox-img');
+      if (lbImg) {
+        lbImg.style.transform = '';
+        lbImg.style.transformOrigin = 'center center';
+        lbImg.style.cursor = '';
+      }
+    }
+
+    function toggleDrawingZoom(e) {
+      if (!state.drawingActive) return;
+      const img = e.currentTarget;
+      state.drawingZoom = !state.drawingZoom;
+      if (state.drawingZoom) {
+        const rect = img.getBoundingClientRect();
+        const x = Math.min(100, Math.max(0, (e.clientX - rect.left) / rect.width * 100));
+        const y = Math.min(100, Math.max(0, (e.clientY - rect.top) / rect.height * 100));
+        img.style.transformOrigin = `${x}% ${y}%`;
+        img.style.transform = 'scale(1.9)';
+        img.style.cursor = 'zoom-out';
+      } else {
+        resetDrawingZoom();
+        img.style.cursor = 'zoom-in';
+      }
     }
 
     // ==================== ESSAIS ====================

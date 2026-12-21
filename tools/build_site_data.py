@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "data" / "backup-legacy" / "json"
 OUT = ROOT / "site" / "public" / "data"
 IMG = "https://img.landarch.top"
-PAGE = 24
+PAGE = 80
 PRIMARY = ["全部", "公园", "驿站", "庭园", "街道"]
 EXTRA = ["其他"]
 
@@ -81,7 +81,18 @@ def main() -> int:
             if re.search(r"[A-Za-z]", cand):
                 en_title = cand
         imgs960 = rec.get("images960") or []
-        first960 = img_url(thumb_key(imgs960[0])) if imgs960 else ""
+        # New dual-tier records (publish_webp_r2.py): 540px thumbs + 1400px
+        # reading images. Legacy records keep the single-tier behaviour.
+        thumb_keys = rec.get("imagesThumb") or []
+        full_keys = rec.get("imagesFull") or []
+        if thumb_keys:
+            first_thumb = img_url(thumb_keys[0])
+            detail_imgs = [img_url(k) for k in (full_keys or imgs960)]
+            detail_thumbs = [img_url(k) for k in thumb_keys]
+        else:
+            first_thumb = img_url(thumb_key(imgs960[0])) if imgs960 else ""
+            detail_imgs = [img_url(k) for k in imgs960]
+            detail_thumbs = [img_url(thumb_key(k)) for k in imgs960]
         item = {
             "id": f"{i:03d}", "code": f"N° {i:03d}", "slug": slug,
             "title": rec["title"], "enTitle": en_title,
@@ -89,20 +100,19 @@ def main() -> int:
             "location": parse_location(rec.get("metaLine") or tile.get("metaLine") or "", rec.get("designer") or ""),
             "year": rec.get("year") or tile.get("year") or 0,
             "category": rec.get("type") or tile.get("type") or "其他",
-            "area": "",
+            "area": rec.get("area") or "",
             "tags": [t for t in [rec.get("type"), rec.get("region")] if t],
-            "images": [first960] if first960 else [],
+            "images": [first_thumb] if first_thumb else [],
         }
         light.append(item)
         # Detail-preferred keys as stored: legacy recs carry -960 (their max),
         # publish_case recs carry -2000. Use as-is so no 404-first requests.
-        detail_imgs = [img_url(k) for k in imgs960]
         details.append({
             **item,
             "note": rec.get("description") or "",
             "metaLine": rec.get("metaLine") or "",
             "images": detail_imgs,
-            "images960": [img_url(thumb_key(k)) for k in imgs960],
+            "images960": detail_thumbs,
             "legacyThumb400": img_url(rec["thumb400"]) if rec.get("thumb400") else "",
             "legacyUrl": rec.get("legacyUrl") or "",
         })
@@ -157,6 +167,9 @@ def main() -> int:
     (OUT / "cases-index.json").write_text(json.dumps(
         {"total": total, "primaryCategories": PRIMARY, "extraCategories": EXTRA, "items": light},
         ensure_ascii=False), encoding="utf-8")
+    for stale in (OUT / "cases").glob("page-*.json"):
+        if re.fullmatch(r"page-\d{4}\.json", stale.name):
+            stale.unlink()
     for p in range(meta["totalPages"]):
         chunk = light[p * PAGE:(p + 1) * PAGE]
         (OUT / "cases" / f"page-{p + 1:04d}.json").write_text(json.dumps(

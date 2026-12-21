@@ -57,12 +57,27 @@ def main() -> int:
     loaders = '''    const __caseCache = new Map();
     async function loadData() {
       try {
-        const [meta, idx, ess] = await Promise.all([
+        const [meta, ess] = await Promise.all([
           fetch('data/meta.json').then(r => r.json()),
-          fetch('data/cases-index.json').then(r => r.json()),
           fetch('data/essais.json').then(r => r.json())
         ]);
-        PROJECTS = idx.items || [];
+        // Sharded atlas: load page-####.json shards (pageSize from meta)
+        // instead of one giant index; fall back to cases-index.json.
+        let items = [];
+        try {
+          const totalPages = meta.totalPages || 1;
+          const pages = await Promise.all(
+            Array.from({ length: totalPages }, (_, i) => i + 1).map(p =>
+              fetch(`data/cases/page-${String(p).padStart(4, '0')}.json`)
+                .then(r => r.ok ? r.json() : null).catch(() => null))
+          );
+          if (pages.every(Boolean)) items = pages.flatMap(pg => pg.items || []);
+        } catch (e) { items = []; }
+        if (!items.length) {
+          const idx = await fetch('data/cases-index.json').then(r => r.json());
+          items = idx.items || [];
+        }
+        PROJECTS = items;
         ESSAIS = ess.items || [];
         if (meta.primaryCategories) PRIMARY_CATEGORIES = meta.primaryCategories;
         if (meta.extraCategories) EXTRA_CATEGORIES = meta.extraCategories;
