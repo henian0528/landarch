@@ -171,7 +171,7 @@ def main() -> int:
     # 10. Hover preload for detail (grid cards): invisible, speed only.
     old_card = '<article onclick="openDetail(\'${p.id}\')"'
     if old_card in html:
-        html = html.replace(old_card, '<article onmouseenter="fetchCaseDetail(p.slug)" onclick="openDetail(\'${p.id}\')"', 1)
+        html = html.replace(old_card, '<article onmouseenter="fetchCaseDetail(\'${p.slug}\')" onclick="openDetail(\'${p.id}\')"', 1)
         print("ok: hover-preload")
     else:
         print("WARN: grid card hook not found, skipping hover preload")

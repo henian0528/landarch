@@ -1428,7 +1428,7 @@
         const hdUrl = /-540\.webp$/.test(thumbUrl) ? thumbUrl.replace(/-540\.webp$/, '-1400.webp') : '';
         const srcset = hdUrl ? `srcset="${thumbUrl} 540w, ${hdUrl} 1400w" sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) calc(50vw - 35px), 462px"` : '';
         return `
-          <article onmouseenter="fetchCaseDetail(p.slug)" onclick="openDetail('${p.id}')" style="animation-delay:${delay}ms" class="atlas-card card-stagger group cursor-pointer flex flex-col">
+          <article onmouseenter="fetchCaseDetail('${p.slug}')" onclick="openDetail('${p.id}')" style="animation-delay:${delay}ms" class="atlas-card card-stagger group cursor-pointer flex flex-col">
             <div class="aspect-[4/3] w-full overflow-hidden bg-canvas rounded-sm border border-hairline mb-2.5">
               <img
                 src="${p.images[0]}" ${srcset} alt="${p.title}" loading="lazy"
