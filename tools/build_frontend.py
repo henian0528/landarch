@@ -77,12 +77,15 @@ def main() -> int:
           const idx = await fetch('data/cases-index.json').then(r => r.json());
           items = idx.items || [];
         }
+        items.forEach(p => { if (p.year === 0 || p.year === '0') p.year = ''; });
         PROJECTS = items;
         ESSAIS = ess.items || [];
         if (meta.primaryCategories) PRIMARY_CATEGORIES = meta.primaryCategories;
         if (meta.extraCategories) EXTRA_CATEGORIES = meta.extraCategories;
         const tc = document.getElementById('total-count');
         if (tc) tc.textContent = meta.totalCases;
+        const hc = document.getElementById('hero-cases-count');
+        if (hc) hc.textContent = `${meta.totalCases} CASES`;
       } catch (e) { console.warn('data load failed', e); }
     }
     async function fetchCaseDetail(slug) {
@@ -92,6 +95,7 @@ def main() -> int:
         const r = await fetch(`data/cases/${slug}.json`);
         if (!r.ok) return null;
         const d = await r.json();
+        if (d.year === 0 || d.year === '0') d.year = '';
         __caseCache.set(slug, d);
         return d;
       } catch (e) { return null; }
@@ -255,8 +259,10 @@ def main() -> int:
       const full = imgEl.dataset.full || imgEl.src;
       lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
       lbImg.src = full;
+      state.lightboxMode = 'essay';
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden'); lb.classList.add('flex');
+      updateLightboxChrome();
     }
     function openEssay(id) {"""
     if html.count(old_open_essay) != 1:

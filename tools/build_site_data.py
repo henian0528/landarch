@@ -53,6 +53,60 @@ def parse_location(meta_line: str, designer: str) -> str:
     return loc or (meta_line or "")[:40]
 
 
+# Manual review overrides (optional): if the feedback file exists, excluded
+# slugs are dropped from the rebuilt indexes (R2 objects are never deleted)
+# and reclassified slugs get their manual type. Missing file = no-op.
+MANUAL_REVIEW_PATH = Path(r"E:\超级案例库\_系统与台账\LOCAL_LEDGER\manual_review_feedback.json")
+
+
+def _norm_reclass(v):
+    if isinstance(v, str):
+        return v
+    if isinstance(v, dict):
+        return v.get("category") or v.get("type") or v.get("label") or ""
+    return ""
+
+
+def load_manual_review(path=None):
+    out = {"exclude_drawings": set(), "exclude_cases": set(),
+           "reclassify_drawings": {}, "reclassify_cases": {}}
+    p = Path(path) if path else MANUAL_REVIEW_PATH
+    if not p.is_file():
+        return out
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return out
+    if not isinstance(data, dict):
+        return out
+    ex = data.get("exclude") if isinstance(data.get("exclude"), dict) else {}
+    rc = data.get("reclassify") if isinstance(data.get("reclassify"), dict) else {}
+
+    def as_list(*vals):
+        for v in vals:
+            if isinstance(v, list):
+                return v
+        return []
+
+    for x in as_list(data.get("exclude_drawings"), ex.get("drawings")):
+        out["exclude_drawings"].add(str(x))
+    for x in as_list(data.get("exclude_cases"), ex.get("cases")):
+        out["exclude_cases"].add(str(x))
+    for src in (data.get("reclassify_drawings"), rc.get("drawings")):
+        if isinstance(src, dict):
+            for k, v in src.items():
+                nv = _norm_reclass(v)
+                if nv:
+                    out["reclassify_drawings"][str(k)] = nv
+    for src in (data.get("reclassify_cases"), rc.get("cases")):
+        if isinstance(src, dict):
+            for k, v in src.items():
+                nv = _norm_reclass(v)
+                if nv:
+                    out["reclassify_cases"][str(k)] = nv
+    return out
+
+
 def main() -> int:
     tiles = json.loads((SRC / "cases-index-raw.json").read_text(encoding="utf-8"))
     index_html = (ROOT / "data" / "backup-legacy" / "raw" / "cases-cas-index.html").read_text(encoding="utf-8", errors="replace")
@@ -79,6 +133,17 @@ def main() -> int:
         for rec in new_recs:
             if rec["slug"] not in known:
                 merged.append(({"slug": rec["slug"], "type": rec.get("type"), "year": rec.get("year")}, rec))
+    _mr = load_manual_review()
+    if _mr["exclude_cases"] or _mr["reclassify_cases"]:
+        kept = []
+        for tile, rec in merged:
+            if tile["slug"] in _mr["exclude_cases"]:
+                continue
+            if tile["slug"] in _mr["reclassify_cases"]:
+                rec = {**rec, "type": _mr["reclassify_cases"][tile["slug"]]}
+            kept.append((tile, rec))
+        print(f"manual review (cases): excluded={len(merged) - len(kept)} reclassified={len(_mr['reclassify_cases'])}")
+        merged = kept
     for i, (tile, rec) in enumerate(merged, 1):
         slug = tile["slug"]
         attr_title = title_attr.get(slug, rec["title"])
@@ -111,6 +176,8 @@ def main() -> int:
             "tags": [t for t in [rec.get("type"), rec.get("region")] if t],
             "images": [first_thumb] if first_thumb else [],
         }
+        if rec.get("tier"):
+            item["tier"] = rec["tier"]
         light.append(item)
         # Detail-preferred keys as stored: legacy recs carry -960 (their max),
         # publish_case recs carry -2000. Use as-is so no 404-first requests.
