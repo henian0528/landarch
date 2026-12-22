@@ -217,9 +217,8 @@ def main() -> int:
       document.getElementById('lightbox-img').src = p.images[state.activeImageIndex];"""
     new_lb = """      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
       if (!p || !p.images[state.activeImageIndex]) return;
-      const lbImg = document.getElementById('lightbox-img');
-      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-1400.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
-      lbImg.src = p.images[state.activeImageIndex];"""
+      lbShowImage({ thumbUrl: (p.images960 && p.images960[state.activeImageIndex]) || p.images[state.activeImageIndex], fullUrl: p.images[state.activeImageIndex], title: p.title });
+      preloadLightboxNeighbors(p.images, state.activeImageIndex);"""
     if old_lb not in html:
         print("FATAL: openLightbox block not found"); return 1
     html = html.replace(old_lb, new_lb, 1)
@@ -257,8 +256,7 @@ def main() -> int:
     new_open_essay = """    function openEssayLightbox(imgEl) {
       const lbImg = document.getElementById('lightbox-img');
       const full = imgEl.dataset.full || imgEl.src;
-      lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
-      lbImg.src = full;
+      lbShowImage({ thumbUrl: imgEl.src, fullUrl: full, title: '' });
       state.lightboxMode = 'essay';
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden'); lb.classList.add('flex');

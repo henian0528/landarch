@@ -104,6 +104,31 @@ def load_manual_review(path=None):
                 nv = _norm_reclass(v)
                 if nv:
                     out["reclassify_cases"][str(k)] = nv
+    # Window-1 review desk detail records: list at top level or under
+    # records/items/details/drawings/feedback. Each record carries
+    # drawing_id (02 relative path), sha256, human_action, human_new_category.
+    recs = data if isinstance(data, list) else None
+    if recs is None:
+        for key in ("records", "items", "details", "drawings", "feedback"):
+            if isinstance(data.get(key), list):
+                recs = data[key]
+                break
+    for r in recs or []:
+        if not isinstance(r, dict):
+            continue
+        action = str(r.get("human_action") or r.get("action") or "")
+        newcat = _norm_reclass(r.get("human_new_category") or r.get("new_category") or "")
+        keys = []
+        for f in ("drawing_id", "sha256", "file_path"):
+            if r.get(f):
+                keys.append(str(r[f]))
+        if r.get("sha256"):
+            keys.append(str(r["sha256"])[:12])
+        if action in ("reject_irrelevant", "reject_quality") or newcat == "实景照非图纸":
+            out["exclude_drawings"].update(keys)
+        elif action == "reclassify" and newcat:
+            for k in keys:
+                out["reclassify_drawings"][k] = newcat
     return out
 
 
