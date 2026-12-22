@@ -40,7 +40,7 @@
 
 | 资源 | 对象 | 说明 |
 |---|---|---|
-| Workers（正式） | `landarch` | 正式站。2026-12-20 已部署新版（version `83f3cbeb-f755-4b20-b487-58f8db91f06e`，custom domain `landarch.top`，689 assets）；此前预览验收通过后才上线。回退：`npx wrangler rollback --env production` 或控制台 Deployments 切回上一版本（旧正式锚点见第 6 节） |
+| Workers（正式） | `landarch` | 正式站。2026-12-22 已部署新版（version `2db571e1-0349-4671-b5fd-b9a6b5e4bad1`，custom domain `landarch.top`，1144 assets；图册 1636 条、设计图 5279 张、R2 约 5.51 GB，经预览站 `aad18fe9` 验收后上线）；回退锚点保留 `83f3cbeb-f755-4b20-b487-58f8db91f06e`（2026-12-20 版，Deployments 历史中）。回退：`npx wrangler rollback --env production --config site\wrangler.toml` 或控制台 Deployments 切回上一版本（旧正式锚点见第 6 节） |
 | Workers（预览） | `landarch-preview` | 验收环境，`npx wrangler deploy --env preview`。2026-12-20 已多次部署，最新 version `6b0f41d4-8af5-42da-98f5-36e48af858f9`（https://landarch-preview.landarch-zw.workers.dev） |
 | R2 | 桶 `landarch-cas-img` | 全部案例图片对象。2026-12-20 API 实测：**23,230 个对象、1,650,134,750 字节（1,650 MB / 1.537 GiB）**，距 10 GB 免费存储约剩 8.4 GB；其中当前站点引用对象 8,855 个（400/960），其余为桶内既有变体/原图等，**只增不删、禁止整桶清空/覆盖**。手账图片已迁至 `img/cas/handbooks/<slug>/`（48 文件，960+1600，immutable 缓存） |
 | R2 自定义域名 | `img.landarch.top` | 图片直通 R2 CDN、不消耗 Worker 请求。绑定命令：`npx wrangler r2 bucket domain add landarch-cas-img --domain img.landarch.top`，随后验证域名 Active 且任一老图 `https://img.landarch.top/img/cas/<slug>/01-960.webp` 可开（Step 0 状态见 git 提交记录/控制台实测） |
@@ -95,6 +95,7 @@ python tools\backfill_webp.py --confirm-write          # 正式补齐（分批�
 - 新工程回退：`git revert <bad-commit>`（或 checkout 上一良好提交）→ `npm --prefix site run build` → 重新部署对应环境。Workers 侧亦可 `npx wrangler rollback` 或控制台切回上一 deployment。
 - 数据回退：R2 只增不删的回填对象可保留（前端优先链不受影响）；误删风险靠「禁止 delete」纪律 + 桶外底稿（`data/backup-legacy/` 本机与对象清单）兜底。
 - 历史锚点（旧正式站，仅作记录）：缓存版本 `20261116bf`，version_id `ae5059d4-532a-4334-8b60-ab8635ef4522`；旧预览至 `20261122sd`。首次新正式部署后，线上版本以 Cloudflare 控制台 Deployments 为准，旧 deployment 保留在列表中供必要时切回（切回前必须人工确认）。
+- 2026-12-22 图册扩容上线记录：正式站新版 `2db571e1-0349-4671-b5fd-b9a6b5e4bad1`（main 合并提交 `9c46d8e`，功能分支 `feat/drawings-and-webp`）；图册 1636 条（老 656 + 新增 980）、设计图 5279 张（人工复审下架 20）、R2 占用约 5.51 GB；回退锚点 `83f3cbeb-f755-4b20-b487-58f8db91f06e` 保留在 Deployments 历史中，切回前须人工确认。
 
 ## 7. 已知留项（不得当作已完成宣传）
 
