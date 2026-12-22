@@ -119,7 +119,8 @@ def main() -> int:
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      if (cur.includes('-540.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      else if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
       else if (cur.includes('-1400.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
@@ -128,9 +129,10 @@ def main() -> int:
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
+        imgEl.removeAttribute('srcset');
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1400|1600|2000)\\.webp$/, next);
+        imgEl.src = cur.replace(/-(540|480|400|960|1400|1600|2000)\\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');

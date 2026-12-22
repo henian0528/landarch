@@ -1386,7 +1386,8 @@
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      if (cur.includes('-540.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      else if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
       else if (cur.includes('-1400.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
@@ -1395,9 +1396,10 @@
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
+        imgEl.removeAttribute('srcset');
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1400|1600|2000)\.webp$/, next);
+        imgEl.src = cur.replace(/-(540|480|400|960|1400|1600|2000)\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -1422,11 +1424,14 @@
 
       gridEl.innerHTML = list.map((p, idx) => {
         const delay = idx < 9 ? idx * 22 : 0;
+        const thumbUrl = p.images[0] || '';
+        const hdUrl = /-540\.webp$/.test(thumbUrl) ? thumbUrl.replace(/-540\.webp$/, '-1400.webp') : '';
+        const srcset = hdUrl ? `srcset="${thumbUrl} 540w, ${hdUrl} 1400w" sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) calc(50vw - 35px), 462px"` : '';
         return `
           <article onmouseenter="fetchCaseDetail(p.slug)" onclick="openDetail('${p.id}')" style="animation-delay:${delay}ms" class="atlas-card card-stagger group cursor-pointer flex flex-col">
             <div class="aspect-[4/3] w-full overflow-hidden bg-canvas rounded-sm border border-hairline mb-2.5">
               <img
-                src="${p.images[0]}" alt="${p.title}" loading="lazy"
+                src="${p.images[0]}" ${srcset} alt="${p.title}" loading="lazy"
                 onerror="handleImgError(this, '${p.title}')"
                 class="atlas-img w-full h-full object-cover"
               />
@@ -1822,7 +1827,7 @@
         return `
           <figure onclick="openDrawing('${item.id}')" style="animation-delay:${delay}ms" class="card-stagger mb-[22px] break-inside-avoid group cursor-pointer">
             <div class="bg-canvas border border-hairline rounded overflow-hidden"${ratioStyle}>
-              <img src="${item.thumbUrl}" alt="${item.category}" loading="lazy" onerror="handleImgError(this, '${item.category}')" class="w-full h-full object-contain block transition-transform duration-300 group-hover:scale-[1.02]" />
+              <img src="${item.thumbUrl}" srcset="${item.thumbUrl} 540w, ${item.fullUrl} ${item.width || 2000}w" sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 350px" alt="${item.category}" loading="lazy" onerror="handleImgError(this, '${item.category}')" class="w-full h-full object-contain block transition-transform duration-300 group-hover:scale-[1.02]" />
             </div>
             <figcaption class="pt-1.5 flex items-baseline justify-between text-[11px] tabular text-muted">
               <span>${item.category}</span><span>${no}</span>
