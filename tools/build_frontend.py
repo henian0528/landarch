@@ -3,7 +3,7 @@
 site/public/index.html without changing its layout, style or copy.
 
 Surgical, asserted replacements only:
-- Tailwind Play CDN -> compiled /assets/app.css (build:css)
+- Tailwind Play CDN -> compiled /assets/app-YYYYMMDD.css (build:css; versioned filename because /assets/* is cached immutable)
 - hardcoded PROJECTS/ESSAIS -> fetched JSON (light index + lazy detail)
 - image onerror chain -> 480 -> 400 -> 960 -> 1600 -> inline SVG placeholder
 - category bar / counters / essay sidebar driven by data
@@ -35,7 +35,7 @@ def main() -> int:
 
     # 1. Tailwind CDN -> compiled stylesheet; drop the runtime config script.
     html = sub(html, r'<script src="https://cdn\.tailwindcss\.com"></script>',
-               '<link rel="stylesheet" href="/assets/app.css" />', "tailwind-cdn")
+               '<link rel="stylesheet" href="/assets/app-20261221.css" />', "tailwind-cdn")
     html = sub(html, r"<script>\s*tailwind\.config = \{.*?\};\s*</script>", "", "tailwind-config", re.S)
 
     # 2. Categories default to the legacy taxonomy (meta.json overrides at runtime).
@@ -57,17 +57,35 @@ def main() -> int:
     loaders = '''    const __caseCache = new Map();
     async function loadData() {
       try {
-        const [meta, idx, ess] = await Promise.all([
+        const [meta, ess] = await Promise.all([
           fetch('data/meta.json').then(r => r.json()),
-          fetch('data/cases-index.json').then(r => r.json()),
           fetch('data/essais.json').then(r => r.json())
         ]);
-        PROJECTS = idx.items || [];
+        // Sharded atlas: load page-####.json shards (pageSize from meta)
+        // instead of one giant index; fall back to cases-index.json.
+        let items = [];
+        try {
+          const totalPages = meta.totalPages || 1;
+          const pages = await Promise.all(
+            Array.from({ length: totalPages }, (_, i) => i + 1).map(p =>
+              fetch(`data/cases/page-${String(p).padStart(4, '0')}.json`)
+                .then(r => r.ok ? r.json() : null).catch(() => null))
+          );
+          if (pages.every(Boolean)) items = pages.flatMap(pg => pg.items || []);
+        } catch (e) { items = []; }
+        if (!items.length) {
+          const idx = await fetch('data/cases-index.json').then(r => r.json());
+          items = idx.items || [];
+        }
+        items.forEach(p => { if (p.year === 0 || p.year === '0') p.year = ''; });
+        PROJECTS = items;
         ESSAIS = ess.items || [];
         if (meta.primaryCategories) PRIMARY_CATEGORIES = meta.primaryCategories;
         if (meta.extraCategories) EXTRA_CATEGORIES = meta.extraCategories;
         const tc = document.getElementById('total-count');
         if (tc) tc.textContent = meta.totalCases;
+        const hc = document.getElementById('hero-cases-count');
+        if (hc) hc.textContent = `${meta.totalCases} CASES`;
       } catch (e) { console.warn('data load failed', e); }
     }
     async function fetchCaseDetail(slug) {
@@ -77,6 +95,7 @@ def main() -> int:
         const r = await fetch(`data/cases/${slug}.json`);
         if (!r.ok) return null;
         const d = await r.json();
+        if (d.year === 0 || d.year === '0') d.year = '';
         __caseCache.set(slug, d);
         return d;
       } catch (e) { return null; }
@@ -100,7 +119,8 @@ def main() -> int:
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      if (cur.includes('-540.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      else if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
       else if (cur.includes('-1400.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
@@ -109,9 +129,10 @@ def main() -> int:
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
+        imgEl.removeAttribute('srcset');
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1400|1600|2000)\\.webp$/, next);
+        imgEl.src = cur.replace(/-(540|480|400|960|1400|1600|2000)\\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -150,7 +171,7 @@ def main() -> int:
     # 10. Hover preload for detail (grid cards): invisible, speed only.
     old_card = '<article onclick="openDetail(\'${p.id}\')"'
     if old_card in html:
-        html = html.replace(old_card, '<article onmouseenter="fetchCaseDetail(p.slug)" onclick="openDetail(\'${p.id}\')"', 1)
+        html = html.replace(old_card, '<article onmouseenter="fetchCaseDetail(\'${p.slug}\')" onclick="openDetail(\'${p.id}\')"', 1)
         print("ok: hover-preload")
     else:
         print("WARN: grid card hook not found, skipping hover preload")
@@ -198,9 +219,8 @@ def main() -> int:
       document.getElementById('lightbox-img').src = p.images[state.activeImageIndex];"""
     new_lb = """      const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
       if (!p || !p.images[state.activeImageIndex]) return;
-      const lbImg = document.getElementById('lightbox-img');
-      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-1400.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
-      lbImg.src = p.images[state.activeImageIndex];"""
+      lbShowImage({ thumbUrl: (p.images960 && p.images960[state.activeImageIndex]) || p.images[state.activeImageIndex], fullUrl: p.images[state.activeImageIndex], title: p.title });
+      preloadLightboxNeighbors(p.images, state.activeImageIndex);"""
     if old_lb not in html:
         print("FATAL: openLightbox block not found"); return 1
     html = html.replace(old_lb, new_lb, 1)
@@ -238,10 +258,11 @@ def main() -> int:
     new_open_essay = """    function openEssayLightbox(imgEl) {
       const lbImg = document.getElementById('lightbox-img');
       const full = imgEl.dataset.full || imgEl.src;
-      lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
-      lbImg.src = full;
+      lbShowImage({ thumbUrl: imgEl.src, fullUrl: full, title: '' });
+      state.lightboxMode = 'essay';
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden'); lb.classList.add('flex');
+      updateLightboxChrome();
     }
     function openEssay(id) {"""
     if html.count(old_open_essay) != 1:

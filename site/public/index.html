@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LANDARCH · 园境 — 风景园林图册与跨学科图谱</title>
   <!-- Tailwind CSS -->
-  <link rel="stylesheet" href="/assets/app.css" />
+  <link rel="stylesheet" href="/assets/app-20261221.css" />
   <!-- Editorial Typography: Noto Serif SC, Noto Sans SC, Inter, JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -313,6 +313,9 @@
           <button id="nav-essais" onclick="switchTab('essais')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
             手账 <span class="hidden sm:inline text-muted font-normal ml-1">Essais</span>
           </button>
+          <button id="nav-drawings" onclick="switchTab('drawings')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
+            设计图 <span class="hidden sm:inline text-muted font-normal ml-1">Drawings</span>
+          </button>
           <button id="nav-cv" onclick="switchTab('cv')" class="h-full flex items-center text-stone hover:text-ink transition-colors">
             图谱 / 关于 <span class="hidden sm:inline text-muted font-normal ml-1">Graph & CV</span>
           </button>
@@ -340,7 +343,7 @@
       <!-- Compact Editorial Hero -->
       <div class="pt-5 pb-3.5">
         <p class="tabular text-[11px] tracking-[0.12em] text-muted uppercase mb-1">
-          LANDSCAPE ARCHITECTURE ARCHIVE · 656 CASES
+          LANDSCAPE ARCHITECTURE ARCHIVE · <span id="hero-cases-count">656 CASES</span>
         </p>
         <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
           <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
@@ -404,10 +407,15 @@
               onchange="renderAtlas()"
               class="text-xs bg-surface border border-hairline rounded px-2 py-1 text-stone focus:outline-none focus:border-ink cursor-pointer"
             >
+              <option value="roam" selected>精选漫游</option>
               <option value="number">编号顺序</option>
               <option value="year-desc">年份倒序</option>
               <option value="name">名称排序</option>
             </select>
+
+            <button onclick="refreshRoam('atlas')" title="重新洗牌精选池" class="tactile-btn text-xs bg-surface border border-hairline rounded px-2.5 py-1 text-stone hover:border-ink hover:text-ink">
+              换一批
+            </button>
 
             <!-- Sliding View Toggle -->
             <div id="view-switcher" class="relative flex items-center p-[2px] border border-hairline rounded text-xs bg-surface select-none">
@@ -495,6 +503,52 @@
             <div id="essay-related-cases" class="space-y-2.5"></div>
           </div>
         </aside>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- VIEW 2.5: 设计图 DRAWINGS                                  -->
+    <!-- ======================================================== -->
+    <section id="view-drawings" class="hidden pb-16">
+      <div class="pt-5 pb-3.5">
+        <p class="tabular text-[11px] tracking-[0.12em] text-muted uppercase mb-1">
+          DRAWINGS · PLAN / SECTION / AXONOMETRIC / ANALYSIS / RENDERING / DETAIL
+        </p>
+        <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+          <div class="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+            <h2 class="cn-display text-[28px] text-ink">设计图</h2>
+            <p class="text-sm text-stone">总平、剖面、轴测、分析图、效果图与节点</p>
+          </div>
+          <div class="tabular text-[11px] text-stone shrink-0">
+            <span id="drawings-count" class="text-ink font-medium">0</span> / <span id="drawings-total">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-b border-hairline py-2.5 mb-6">
+        <div class="flex items-center justify-between gap-2">
+          <div id="drawings-filters" class="flex items-center gap-1.5 flex-wrap">
+            <!-- Populated by JS -->
+          </div>
+          <button onclick="refreshRoam('drawings')" title="重新洗牌精选池" class="tactile-btn shrink-0 text-xs bg-surface border border-hairline rounded px-2.5 py-1 text-stone hover:border-ink hover:text-ink">
+            换一批
+          </button>
+        </div>
+      </div>
+
+      <div class="pb-6">
+        <div id="drawings-grid" class="columns-2 md:columns-3 xl:columns-4 gap-[22px]">
+          <!-- Populated by JS -->
+        </div>
+        <div id="drawings-empty" class="hidden py-20 text-center">
+          <p class="font-serif text-base text-stone">暂无设计图</p>
+        </div>
+      </div>
+
+      <div class="text-center pb-4">
+        <button id="drawings-more" onclick="loadMoreDrawings()" class="tactile-btn hidden text-xs tabular bg-surface border border-hairline px-4 py-1.5 rounded hover:border-ink">
+          加载更多
+        </button>
       </div>
     </section>
 
@@ -732,11 +786,14 @@
   </div>
 
   <!-- ==================== LIGHTBOX ==================== -->
-  <div id="lightbox-overlay" onclick="closeLightbox()" class="fixed inset-0 z-[60] bg-surface/96 hidden items-center justify-center p-4 sm:p-10 cursor-zoom-out">
+  <div id="lightbox-overlay" style="background:#FFFFFF" onclick="closeLightbox()" class="fixed inset-0 z-[60] hidden items-center justify-center p-4 sm:p-10 cursor-zoom-out">
+    <div id="lightbox-counter" class="hidden absolute top-4 left-4 sm:left-5 tabular text-xs px-3 py-1 border border-hairline bg-surface rounded text-stone pointer-events-none">1 / 1</div>
     <button onclick="closeLightbox()" class="tactile-btn absolute top-4 right-5 tabular text-xs px-3 py-1 border border-hairline bg-surface rounded text-stone hover:text-ink">
       ESC 关闭
     </button>
-    <img id="lightbox-img" src="" alt="" class="max-w-full max-h-[88vh] object-contain border border-hairline rounded-sm" onclick="event.stopPropagation()" />
+    <button id="lightbox-prev" aria-label="上一张" onclick="lightboxPrev(event)" class="tactile-btn hidden absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-hairline text-stone hover:text-ink hover:border-ink text-lg leading-none" style="background:#FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,0.08)">&lt;</button>
+    <button id="lightbox-next" aria-label="下一张" onclick="lightboxNext(event)" class="tactile-btn hidden absolute right-2 sm:right-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full border border-hairline text-stone hover:text-ink hover:border-ink text-lg leading-none" style="background:#FFFFFF;box-shadow:0 2px 10px rgba(0,0,0,0.08)">&gt;</button>
+    <img id="lightbox-img" src="" alt="" fetchpriority="high" class="max-w-full max-h-[88vh] object-contain border border-hairline rounded-sm" onclick="event.stopPropagation()" />
   </div>
 
   <!-- ==================== TOAST ==================== -->
@@ -936,7 +993,19 @@
       essayYear: '全部',
       activeTrack: 'all',
       selectedNodeId: 'V2',
-      hoveredNodeId: null
+      hoveredNodeId: null,
+      drawingCategory: 'all',
+      drawingsManifest: null,
+      drawingsPromise: null,
+      drawingsItems: [],
+      drawingsPage: 0,
+      drawingsLoading: false,
+      drawingActive: false,
+      activeDrawingId: null,
+      drawingPendingId: null,
+      drawingZoom: false,
+      lightboxMode: null,
+      roamNonce: 0
     };
 
     // Damped rAF cursor preview state
@@ -952,17 +1021,35 @@
     const __caseCache = new Map();
     async function loadData() {
       try {
-        const [meta, idx, ess] = await Promise.all([
+        const [meta, ess] = await Promise.all([
           fetch('data/meta.json').then(r => r.json()),
-          fetch('data/cases-index.json').then(r => r.json()),
           fetch('data/essais.json').then(r => r.json())
         ]);
-        PROJECTS = idx.items || [];
+        // Sharded atlas: load page-####.json shards (pageSize from meta)
+        // instead of one giant index; fall back to cases-index.json.
+        let items = [];
+        try {
+          const totalPages = meta.totalPages || 1;
+          const pages = await Promise.all(
+            Array.from({ length: totalPages }, (_, i) => i + 1).map(p =>
+              fetch(`data/cases/page-${String(p).padStart(4, '0')}.json`)
+                .then(r => r.ok ? r.json() : null).catch(() => null))
+          );
+          if (pages.every(Boolean)) items = pages.flatMap(pg => pg.items || []);
+        } catch (e) { items = []; }
+        if (!items.length) {
+          const idx = await fetch('data/cases-index.json').then(r => r.json());
+          items = idx.items || [];
+        }
+        items.forEach(p => { if (p.year === 0 || p.year === '0') p.year = ''; });
+        PROJECTS = items;
         ESSAIS = ess.items || [];
         if (meta.primaryCategories) PRIMARY_CATEGORIES = meta.primaryCategories;
         if (meta.extraCategories) EXTRA_CATEGORIES = meta.extraCategories;
         const tc = document.getElementById('total-count');
         if (tc) tc.textContent = meta.totalCases;
+        const hc = document.getElementById('hero-cases-count');
+        if (hc) hc.textContent = `${meta.totalCases} CASES`;
       } catch (e) { console.warn('data load failed', e); }
     }
     async function fetchCaseDetail(slug) {
@@ -972,6 +1059,7 @@
         const r = await fetch(`data/cases/${slug}.json`);
         if (!r.ok) return null;
         const d = await r.json();
+        if (d.year === 0 || d.year === '0') d.year = '';
         __caseCache.set(slug, d);
         return d;
       } catch (e) { return null; }
@@ -985,6 +1073,7 @@
       renderAtlas();
       renderEssaisSidebar();
       renderEssaisList();
+      initDrawings();
       renderTrackTabs();
       renderDAG();
       renderNodeInspector(state.selectedNodeId);
@@ -1042,19 +1131,33 @@
           } else if (state.moreOpen) {
             closeMoreDropdown();
           }
+        } else if (state.drawingActive && !isTyping) {
+          if (e.key === 'ArrowLeft') { e.preventDefault(); navigateDrawing(-1); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); navigateDrawing(1); }
         } else if (state.activeProjectId && !isTyping) {
-          if (e.key === 'ArrowLeft') { e.preventDefault(); navigateDetail(-1); }
-          if (e.key === 'ArrowRight') { e.preventDefault(); navigateDetail(1); }
+          const lbOpen = !document.getElementById('lightbox-overlay').classList.contains('hidden');
+          if (e.key === 'ArrowLeft') { e.preventDefault(); if (lbOpen) lightboxStep(-1); else navigateDetail(-1); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); if (lbOpen) lightboxStep(1); else navigateDetail(1); }
         }
       });
 
       window.addEventListener('hashchange', handleHashRoute);
+      const lbImg = document.getElementById('lightbox-img');
+      if (lbImg) lbImg.addEventListener('click', toggleDrawingZoom);
     }
 
     function handleHashRoute() {
-      const match = window.location.hash.match(/^#\/cas\/(\d{3})$/);
-      if (match) {
-        const found = PROJECTS.find(p => p.id === match[1]);
+      const drawingMatch = window.location.hash.match(/^#\/drawings\/([a-z0-9]+)$/);
+      const casMatch = window.location.hash.match(/^#\/cas\/(\d{3})$/);
+      if (drawingMatch) {
+        state.drawingPendingId = drawingMatch[1];
+        if (state.activeTab !== 'drawings') switchTab('drawings');
+        openDrawingById(drawingMatch[1]);
+      } else if (window.location.hash.startsWith('#/drawings')) {
+        if (state.activeTab !== 'drawings') switchTab('drawings');
+        if (state.drawingActive) closeDrawingLightbox(false);
+      } else if (casMatch) {
+        const found = PROJECTS.find(p => p.id === casMatch[1]);
         if (found) openDetail(found.id, false);
       } else if (state.activeProjectId) {
         closeDetail(false);
@@ -1094,7 +1197,7 @@
     // ==================== NAVIGATION ====================
     function switchTab(tab) {
       state.activeTab = tab;
-      ['atlas', 'essais', 'cv'].forEach(t => {
+      ['atlas', 'essais', 'drawings', 'cv'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
         const navBtn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -1112,6 +1215,10 @@
         updateCatPillSlider();
         updateViewThumbSlider();
       });
+      if (tab === 'drawings') {
+        requestAnimationFrame(updateNavIndicator);
+        if (!state.drawingsItems.length && !state.drawingsLoading) loadDrawingShard(true);
+      }
     }
 
     function resetToAtlas() {
@@ -1196,7 +1303,7 @@
     function resetFilters() {
       state.category = '全部';
       clearSearch();
-      document.getElementById('sort-select').value = 'number';
+      document.getElementById('sort-select').value = 'roam';
       renderCategoryBar();
       renderAtlas();
     }
@@ -1219,6 +1326,32 @@
       else hideIndexPreview();
     }
 
+    // Session roaming: one random seed per page load (refresh reshuffles),
+    // stable across re-renders until 换一批 bumps the nonce.
+    const __ROAM_SEED = (Math.random() * 4294967296) >>> 0;
+    function mulberry32(seed) {
+      return function () {
+        seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function roamSeedFor(nonce) { return (__ROAM_SEED ^ Math.imul(nonce + 1, 2654435761)) >>> 0; }
+    function shuffleWith(arr, rng) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = (rng() * (i + 1)) | 0;
+        const t = a[i]; a[i] = a[j]; a[j] = t;
+      }
+      return a;
+    }
+    function refreshRoam(scope) {
+      state.roamNonce += 1;
+      if (scope === 'drawings') renderDrawingGrid();
+      else renderAtlas();
+    }
+
     function getFilteredProjects() {
       const sortBy = document.getElementById('sort-select').value;
       const q = state.search.toLowerCase();
@@ -1231,7 +1364,19 @@
         );
         return matchCat && matchSearch;
       });
-      if (sortBy === 'year-desc') list.sort((a, b) => b.year - a.year);
+      if (sortBy === 'roam') {
+        // Featured roaming: shuffled S pool first, then A, then the rest
+        // (legacy curated cases carry no tier). Session-seeded, shard-native.
+        const sPool = list.filter(p => p.tier === 'S');
+        const aPool = list.filter(p => p.tier === 'A');
+        const rPool = list.filter(p => p.tier !== 'S' && p.tier !== 'A');
+        list = [
+          ...shuffleWith(sPool, mulberry32(roamSeedFor(state.roamNonce))),
+          ...shuffleWith(aPool, mulberry32(roamSeedFor(state.roamNonce + 7919))),
+          ...shuffleWith(rPool, mulberry32(roamSeedFor(state.roamNonce + 15485863)))
+        ];
+      }
+      else if (sortBy === 'year-desc') list.sort((a, b) => (b.year || 0) - (a.year || 0));
       else if (sortBy === 'name') list.sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'));
       else list.sort((a, b) => a.id.localeCompare(b.id));
       return list;
@@ -1241,7 +1386,8 @@
       const cur = imgEl.src || '';
       const tried = imgEl.dataset.tried || '';
       let cand = [];
-      if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      if (cur.includes('-540.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
+      else if (cur.includes('-2000.webp')) cand = ['-1400.webp', '-960.webp', '-400.webp'];
       else if (cur.includes('-1400.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-1600.webp')) cand = ['-960.webp', '-400.webp'];
       else if (cur.includes('-480.webp')) cand = ['-960.webp', '-400.webp'];
@@ -1250,9 +1396,10 @@
       const next = cand.find(s => !tried.includes(s));
       imgEl.onerror = null;
       if (next) {
+        imgEl.removeAttribute('srcset');
         imgEl.dataset.tried = tried + next + ',';
         imgEl.onerror = () => handleImgError(imgEl, title);
-        imgEl.src = cur.replace(/-(480|400|960|1400|1600|2000)\.webp$/, next);
+        imgEl.src = cur.replace(/-(540|480|400|960|1400|1600|2000)\.webp$/, next);
         return;
       }
       const label = (title || '').replace(/[<>&"]/g, '');
@@ -1277,11 +1424,14 @@
 
       gridEl.innerHTML = list.map((p, idx) => {
         const delay = idx < 9 ? idx * 22 : 0;
+        const thumbUrl = p.images[0] || '';
+        const hdUrl = /-540\.webp$/.test(thumbUrl) ? thumbUrl.replace(/-540\.webp$/, '-1400.webp') : '';
+        const srcset = hdUrl ? `srcset="${thumbUrl} 540w, ${hdUrl} 1400w" sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1023px) calc(50vw - 35px), 462px"` : '';
         return `
-          <article onmouseenter="fetchCaseDetail(p.slug)" onclick="openDetail('${p.id}')" style="animation-delay:${delay}ms" class="atlas-card card-stagger group cursor-pointer flex flex-col">
+          <article onmouseenter="fetchCaseDetail('${p.slug}')" onclick="openDetail('${p.id}')" style="animation-delay:${delay}ms" class="atlas-card card-stagger group cursor-pointer flex flex-col">
             <div class="aspect-[4/3] w-full overflow-hidden bg-canvas rounded-sm border border-hairline mb-2.5">
               <img
-                src="${p.images[0]}" alt="${p.title}" loading="lazy"
+                src="${p.images[0]}" ${srcset} alt="${p.title}" loading="lazy"
                 onerror="handleImgError(this, '${p.title}')"
                 class="atlas-img w-full h-full object-cover"
               />
@@ -1292,7 +1442,7 @@
                 <p class="text-xs text-stone truncate mt-0.5">${p.designer}</p>
               </div>
               <div class="text-right shrink-0 tabular text-[11px] leading-snug">
-                <div class="text-ink">${p.year}</div>
+                <div class="text-ink">${p.year || ''}</div>
                 <div class="text-muted">${p.location.split(' · ')[0]}</div>
               </div>
             </div>
@@ -1307,7 +1457,7 @@
           <td class="py-3 pr-4 text-stone hidden sm:table-cell">${p.designer}</td>
           <td class="py-3 pr-4 text-stone">${p.location}</td>
           <td class="py-3 pr-4 text-stone hidden md:table-cell"><span class="px-1.5 py-0.5 text-[11px] bg-canvas border border-hairline rounded">${p.category}</span></td>
-          <td class="py-3 pr-4 text-right tabular text-xs text-ink">${p.year}</td>
+          <td class="py-3 pr-4 text-right tabular text-xs text-ink">${p.year || ''}</td>
         </tr>
       `).join('');
     }
@@ -1394,7 +1544,7 @@
       document.getElementById('detail-note').textContent = p.note;
       document.getElementById('meta-designer').textContent = p.designer;
       document.getElementById('meta-location').textContent = p.location;
-      document.getElementById('meta-year').textContent = p.year;
+      document.getElementById('meta-year').textContent = p.year || '';
       document.getElementById('meta-category').textContent = p.category;
       document.getElementById('meta-area').textContent = p.area;
       document.getElementById('detail-tags').innerHTML = p.tags.map(t => `<span class="px-2 py-0.5 text-xs bg-gallery border border-hairline rounded text-stone">${t}</span>`).join('');
@@ -1434,6 +1584,7 @@
       img.onerror = () => { const u = (p.images[idx] || '').replace('-2000.webp', '-1400.webp'); if (u && img.src !== u) { img.onerror = () => handleImgError(img, p.title); img.src = u; } };
       img.src = p.images[idx];
       img.onload = () => { img.style.opacity = '1'; };
+      if (typeof updateLightboxChrome === 'function') updateLightboxChrome();
       document.querySelectorAll('.detail-thumb').forEach((btn, i) => {
         btn.classList.toggle('border-ink', i === idx);
         btn.classList.toggle('opacity-100', i === idx);
@@ -1462,9 +1613,10 @@
     function openLightbox() {
       const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
       if (!p || !p.images[state.activeImageIndex]) return;
-      const lbImg = document.getElementById('lightbox-img');
-      lbImg.onerror = () => { const u = (p.images[state.activeImageIndex] || '').replace('-2000.webp', '-1400.webp'); if (u && lbImg.src !== u) { lbImg.onerror = () => handleImgError(lbImg, p.title); lbImg.src = u; } };
-      lbImg.src = p.images[state.activeImageIndex];
+      lbShowImage({ thumbUrl: (p.images960 && p.images960[state.activeImageIndex]) || p.images[state.activeImageIndex], fullUrl: p.images[state.activeImageIndex], title: p.title });
+      preloadLightboxNeighbors(p.images, state.activeImageIndex);
+      state.lightboxMode = 'project';
+      updateLightboxChrome();
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden');
       lb.classList.add('flex');
@@ -1473,6 +1625,306 @@
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.add('hidden');
       lb.classList.remove('flex');
+      resetDrawingZoom();
+      if (state.drawingActive) closeDrawingLightbox(true);
+      state.lightboxMode = null;
+      updateLightboxChrome();
+    }
+
+    let __lbSeq = 0;
+    function lbShowImage(o) {
+      const seq = ++__lbSeq;
+      const lbImg = document.getElementById('lightbox-img');
+      if (!lbImg) return;
+      resetDrawingZoom();
+      try { lbImg.fetchPriority = 'high'; } catch (e) {}
+      lbImg.setAttribute('fetchpriority', 'high');
+      const fullUrl = o.fullUrl || '';
+      const thumbUrl = o.thumbUrl || '';
+      if (thumbUrl && thumbUrl !== fullUrl) {
+        // Thumb first (already cached from the grid): instant paint, no white flash.
+        lbImg.onerror = () => {
+          if (seq !== __lbSeq) return;
+          lbImg.onerror = () => { if (seq === __lbSeq) handleImgError(lbImg, o.title); };
+          lbImg.src = fullUrl;
+        };
+        lbImg.src = thumbUrl;
+        // HD in the background; swap seamlessly once decoded, unless superseded.
+        const hd = new Image();
+        try { hd.fetchPriority = 'high'; } catch (e) {}
+        hd.onload = async () => {
+          if (seq !== __lbSeq) return;
+          try { await hd.decode(); } catch (e) {}
+          if (seq !== __lbSeq) return;
+          lbImg.onerror = () => { if (seq === __lbSeq && lbImg.naturalWidth === 0) handleImgError(lbImg, o.title); };
+          lbImg.src = fullUrl;
+        };
+        hd.onerror = () => {
+          if (seq === __lbSeq && lbImg.naturalWidth === 0) handleImgError(lbImg, o.title);
+        };
+        hd.src = fullUrl;
+      } else {
+        lbImg.onerror = () => { if (seq === __lbSeq) handleImgError(lbImg, o.title); };
+        lbImg.src = fullUrl;
+      }
+    }
+
+    function preloadLightboxNeighbors(urls, idx) {
+      if (!urls || idx === undefined || idx === null || idx < 0) return;
+      [1, -1, 2, -2].forEach(off => {
+        const u = urls[idx + off];
+        if (u) { const im = new Image(); try { im.fetchPriority = 'low'; } catch (e) {} im.src = u; }
+      });
+    }
+
+    function updateLightboxChrome() {
+      const prev = document.getElementById('lightbox-prev');
+      const next = document.getElementById('lightbox-next');
+      const counter = document.getElementById('lightbox-counter');
+      const mode = state.lightboxMode;
+      const showNav = mode === 'project' || mode === 'drawing';
+      if (prev) prev.classList.toggle('hidden', !showNav);
+      if (next) next.classList.toggle('hidden', !showNav);
+      if (counter) {
+        counter.classList.toggle('hidden', !showNav);
+        if (mode === 'drawing') {
+          const idx = state.drawingsItems.findIndex(x => x.id === state.activeDrawingId);
+          counter.textContent = `${idx >= 0 ? idx + 1 : 0} / ${state.drawingsItems.length}`;
+        } else if (mode === 'project') {
+          const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
+          const total = p && p.images ? p.images.length : 0;
+          counter.textContent = `${state.activeImageIndex + 1} / ${total}`;
+        }
+      }
+    }
+
+    function lightboxPrev(e) { if (e) e.stopPropagation(); lightboxStep(-1); }
+    function lightboxNext(e) { if (e) e.stopPropagation(); lightboxStep(1); }
+
+    async function lightboxStep(step) {
+      if (state.lightboxMode === 'drawing') {
+        await navigateDrawing(step);
+        updateLightboxChrome();
+      } else if (state.lightboxMode === 'project') {
+        const p = state.detailProject || PROJECTS.find(x => x.id === state.activeProjectId);
+        if (!p || !p.images || !p.images.length) return;
+        const n = p.images.length;
+        const idx = (state.activeImageIndex + step + n) % n;
+        setDetailImage(idx);
+        lbShowImage({ thumbUrl: (p.images960 && p.images960[idx]) || p.images[idx], fullUrl: p.images[idx], title: p.title });
+        preloadLightboxNeighbors(p.images, idx);
+        updateLightboxChrome();
+      }
+    }
+
+    // ==================== DRAWINGS ====================
+    const DRAWING_CATEGORIES = [
+      { slug: 'all', label: '全部' },
+      { slug: 'plan', label: '总平' },
+      { slug: 'section', label: '剖面' },
+      { slug: 'axonometric', label: '轴测' },
+      { slug: 'analysis', label: '分析图' },
+      { slug: 'rendering', label: '效果图' },
+      { slug: 'detail', label: '节点' }
+    ];
+
+    function initDrawings() {
+      state.drawingsPromise = (async () => {
+        try {
+          const r = await fetch('data/drawings/manifest.json');
+          state.drawingsManifest = r.ok ? await r.json() : null;
+        } catch (e) { state.drawingsManifest = null; }
+        renderDrawingFilters();
+        updateDrawingCounts();
+        const empty = document.getElementById('drawings-empty');
+        if (empty) empty.classList.toggle('hidden', !!(state.drawingsManifest && state.drawingsManifest.total > 0));
+        if (state.drawingPendingId) openDrawingById(state.drawingPendingId);
+        return state.drawingsManifest;
+      })();
+      return state.drawingsPromise;
+    }
+
+    function renderDrawingFilters() {
+      const container = document.getElementById('drawings-filters');
+      if (!container) return;
+      container.innerHTML = DRAWING_CATEGORIES.map(c => {
+        const active = state.drawingCategory === c.slug;
+        return `<button onclick="selectDrawingCategory('${c.slug}')" class="tactile-btn px-2.5 py-1 rounded text-xs border ${active ? 'bg-ink text-white border-ink font-medium' : 'bg-surface border-hairline text-stone hover:border-ink hover:text-ink'}">${c.label}</button>`;
+      }).join('');
+    }
+
+    function updateDrawingCounts() {
+      const totalEl = document.getElementById('drawings-total');
+      const countEl = document.getElementById('drawings-count');
+      const group = state.drawingsManifest && state.drawingsManifest.groups
+        ? state.drawingsManifest.groups[state.drawingCategory === 'all' ? 'all' : state.drawingCategory] : null;
+      if (totalEl) totalEl.textContent = group ? group.count : (state.drawingsManifest ? state.drawingsManifest.total : 0);
+      if (countEl) countEl.textContent = state.drawingsItems.length;
+    }
+
+    async function selectDrawingCategory(slug) {
+      state.drawingCategory = slug;
+      state.drawingsItems = [];
+      state.drawingsPage = 0;
+      document.getElementById('drawings-grid').innerHTML = '';
+      renderDrawingFilters();
+      updateDrawingCounts();
+      await loadDrawingShard(true);
+    }
+
+    async function loadDrawingShard(reset) {
+      if (state.drawingsLoading) return;
+      if (!state.drawingsManifest) await initDrawings();
+      const manifest = state.drawingsManifest;
+      if (!manifest) return;
+      const groupName = state.drawingCategory === 'all' ? 'all' : state.drawingCategory;
+      const group = manifest.groups && manifest.groups[groupName];
+      if (!group || state.drawingsPage >= group.shards.length) {
+        const more = document.getElementById('drawings-more');
+        if (more) more.classList.add('hidden');
+        return;
+      }
+      state.drawingsLoading = true;
+      try {
+        const r = await fetch(`data/drawings/${group.shards[state.drawingsPage]}`);
+        if (!r.ok) return;
+        const data = await r.json();
+        const items = data.items || [];
+        state.drawingsPage += 1;
+        const start = state.drawingsItems.length;
+        state.drawingsItems = state.drawingsItems.concat(items);
+        renderDrawingCards(items, start);
+      } catch (e) { console.warn('drawings shard load failed', e); }
+      state.drawingsLoading = false;
+      const more = document.getElementById('drawings-more');
+      if (more) more.classList.toggle('hidden', !(state.drawingsPage < group.shards.length));
+      updateDrawingCounts();
+    }
+
+    function loadMoreDrawings() { loadDrawingShard(false); }
+
+    function renderDrawingCards(items, startIndex) {
+      // Shard-native roaming: re-render the loaded pool with S-tier items
+      // shuffled first, then A/unscored. Shards still load 80 at a time.
+      renderDrawingGrid();
+    }
+
+    function renderDrawingGrid() {
+      const grid = document.getElementById('drawings-grid');
+      if (!grid) return;
+      const sPool = state.drawingsItems.filter(it => it.tier === 'S');
+      const aPool = state.drawingsItems.filter(it => it.tier !== 'S');
+      const ordered = [
+        ...shuffleWith(sPool, mulberry32(roamSeedFor(state.roamNonce))),
+        ...shuffleWith(aPool, mulberry32(roamSeedFor(state.roamNonce + 7919)))
+      ];
+      const perCategory = {};
+      grid.innerHTML = ordered.map((item, i) => {
+        perCategory[item.category] = (perCategory[item.category] || 0) + 1;
+        const no = String(perCategory[item.category]).padStart(2, '0');
+        const delay = i < 12 ? Math.min(i * 22, 360) : 0;
+        const ratioStyle = (item.thumbWidth && item.thumbHeight) ? ` style="aspect-ratio:${item.thumbWidth}/${item.thumbHeight}"` : '';
+        return `
+          <figure onclick="openDrawing('${item.id}')" style="animation-delay:${delay}ms" class="card-stagger mb-[22px] break-inside-avoid group cursor-pointer">
+            <div class="bg-canvas border border-hairline rounded overflow-hidden"${ratioStyle}>
+              <img src="${item.thumbUrl}" srcset="${item.thumbUrl} 540w, ${item.fullUrl} ${item.width || 2000}w" sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 350px" alt="${item.category}" loading="lazy" onerror="handleImgError(this, '${item.category}')" class="w-full h-full object-contain block transition-transform duration-300 group-hover:scale-[1.02]" />
+            </div>
+            <figcaption class="pt-1.5 flex items-baseline justify-between text-[11px] tabular text-muted">
+              <span>${item.category}</span><span>${no}</span>
+            </figcaption>
+          </figure>`;
+      }).join('');
+    }
+
+    async function openDrawingById(id) {
+      if (!state.drawingsManifest) await (state.drawingsPromise || initDrawings());
+      let item = state.drawingsItems.find(x => x.id === id);
+      let guard = 0;
+      while (!item && guard < 50) {
+        guard += 1;
+        const before = state.drawingsPage;
+        await loadDrawingShard(false);
+        if (state.drawingsPage === before && !state.drawingsLoading) break;
+        item = state.drawingsItems.find(x => x.id === id);
+      }
+      if (item) showDrawing(item);
+    }
+
+    function openDrawing(id) {
+      const item = state.drawingsItems.find(x => x.id === id);
+      if (!item) return;
+      showDrawing(item);
+      history.pushState(null, '', `#/drawings/${id}`);
+    }
+
+    function showDrawing(item) {
+      state.drawingActive = true;
+      state.activeDrawingId = item.id;
+      resetDrawingZoom();
+      const lbImg = document.getElementById('lightbox-img');
+      lbImg.dataset.full = item.fullUrl;
+      lbImg.alt = item.category;
+      state.lightboxMode = 'drawing';
+      lbShowImage({ thumbUrl: item.thumbUrl, fullUrl: item.fullUrl, title: item.category });
+      const lb = document.getElementById('lightbox-overlay');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+      updateLightboxChrome();
+      preloadLightboxNeighbors(state.drawingsItems.map(x => x.fullUrl), state.drawingsItems.findIndex(x => x.id === item.id));
+    }
+
+    async function navigateDrawing(step) {
+      const idx = state.drawingsItems.findIndex(x => x.id === state.activeDrawingId);
+      if (idx === -1) return;
+      let nextIdx = idx + step;
+      if (nextIdx >= state.drawingsItems.length) {
+        const before = state.drawingsPage;
+        await loadDrawingShard(false);
+        if (state.drawingsPage === before) nextIdx = 0;
+      }
+      if (nextIdx < 0) nextIdx = 0;
+      if (nextIdx >= state.drawingsItems.length) return;
+      showDrawing(state.drawingsItems[nextIdx]);
+      history.pushState(null, '', `#/drawings/${state.drawingsItems[nextIdx].id}`);
+    }
+
+    function closeDrawingLightbox(updateHash) {
+      state.drawingActive = false;
+      state.activeDrawingId = null;
+      if (state.lightboxMode === 'drawing') state.lightboxMode = null;
+      resetDrawingZoom();
+      const lb = document.getElementById('lightbox-overlay');
+      if (lb) { lb.classList.add('hidden'); lb.classList.remove('flex'); }
+      if (updateHash && window.location.hash.startsWith('#/drawings/')) {
+        history.pushState(null, '', window.location.pathname + '#/drawings');
+      }
+    }
+
+    function resetDrawingZoom() {
+      state.drawingZoom = false;
+      const lbImg = document.getElementById('lightbox-img');
+      if (lbImg) {
+        lbImg.style.transform = '';
+        lbImg.style.transformOrigin = 'center center';
+        lbImg.style.cursor = '';
+      }
+    }
+
+    function toggleDrawingZoom(e) {
+      if (!state.lightboxMode || state.lightboxMode === 'essay') return;
+      const img = e.currentTarget;
+      state.drawingZoom = !state.drawingZoom;
+      if (state.drawingZoom) {
+        const rect = img.getBoundingClientRect();
+        const x = Math.min(100, Math.max(0, (e.clientX - rect.left) / rect.width * 100));
+        const y = Math.min(100, Math.max(0, (e.clientY - rect.top) / rect.height * 100));
+        img.style.transformOrigin = `${x}% ${y}%`;
+        img.style.transform = 'scale(1.9)';
+        img.style.cursor = 'zoom-out';
+      } else {
+        resetDrawingZoom();
+        img.style.cursor = 'zoom-in';
+      }
     }
 
     // ==================== ESSAIS ====================
@@ -1504,7 +1956,7 @@
             <img src="${p.images[0]}" alt="${p.title}" class="w-12 h-9 object-cover rounded-sm border border-hairline shrink-0 bg-canvas" />
             <div class="min-w-0">
               <div class="text-xs font-medium text-ink group-hover:underline truncate">${p.title}</div>
-              <div class="tabular text-[10px] text-muted">${p.code} · ${p.year}</div>
+              <div class="tabular text-[10px] text-muted">${p.year ? `${p.code} · ${p.year}` : p.code}</div>
             </div>
           </button>
         `;
@@ -1552,10 +2004,11 @@
     function openEssayLightbox(imgEl) {
       const lbImg = document.getElementById('lightbox-img');
       const full = imgEl.dataset.full || imgEl.src;
-      lbImg.onerror = () => { const u = full.replace('-1600.webp', '-960.webp'); if (u !== full) { lbImg.onerror = () => handleImgError(lbImg); lbImg.src = u; } };
-      lbImg.src = full;
+      lbShowImage({ thumbUrl: imgEl.src, fullUrl: full, title: '' });
+      state.lightboxMode = 'essay';
       const lb = document.getElementById('lightbox-overlay');
       lb.classList.remove('hidden'); lb.classList.add('flex');
+      updateLightboxChrome();
     }
     function openEssay(id) {
       const item = ESSAIS.find(e => e.id === id);

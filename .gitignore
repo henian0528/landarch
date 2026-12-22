@@ -7,7 +7,7 @@
 .wrangler/
 site/node_modules/
 node_modules/
-site/public/assets/app.css
+site/public/assets/app*.css
 
 # Python caches and tool state
 __pycache__/

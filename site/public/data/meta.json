@@ -1,5 +1,5 @@
 {
- "totalCases": 656,
+ "totalCases": 1636,
  "totalHandbooks": 11,
  "primaryCategories": [
   "全部",
@@ -11,8 +11,8 @@
  "extraCategories": [
   "其他"
  ],
- "pageSize": 24,
- "totalPages": 28,
+ "pageSize": 80,
+ "totalPages": 21,
  "imgHost": "https://img.landarch.top",
  "source": "data/backup-legacy (legacy production scrape 2026-12-20)"
 }
