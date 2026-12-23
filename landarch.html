@@ -1432,11 +1432,15 @@
         ? 'tactile-btn px-2.5 py-1 rounded text-xs border border-ink bg-ink text-white font-medium flex items-center gap-1'
         : 'tactile-btn px-2.5 py-1 rounded text-xs border border-hairline bg-surface text-stone hover:border-ink hover:text-ink flex items-center gap-1';
 
-      document.getElementById('more-cat-dropdown').innerHTML = EXTRA_CATEGORIES.map(cat => {
+      const visibleExtras = PROJECTS.length
+        ? EXTRA_CATEGORIES.filter(cat => PROJECTS.some(p => p.category === cat))
+        : EXTRA_CATEGORIES;
+      document.getElementById('more-cat-dropdown').innerHTML = visibleExtras.map(cat => {
         const active = state.category === cat;
+        const cnt = PROJECTS.filter(p => p.category === cat).length;
         return `<button onclick="selectCategory('${cat}')" role="menuitem" class="w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition-colors ${
           active ? 'bg-gallery text-ink font-medium' : 'text-stone hover:bg-gallery hover:text-ink'
-        }"><span>${cat}</span>${active ? '<span class="text-[9px]">●</span>' : ''}</button>`;
+        }"><span>${cat}</span><span class="flex items-center gap-1.5"><span class="tabular text-[10px] text-muted">${cnt}</span>${active ? '<span class="text-[9px]">●</span>' : ''}</span></button>`;
       }).join('');
 
       requestAnimationFrame(updateCatPillSlider);
