@@ -150,6 +150,9 @@
       transform-origin: top left;
       transition: opacity 180ms var(--ease-out-expo), transform 220ms var(--ease-spring);
     }
+    @media (max-width: 640px) {
+      #more-cat-dropdown { left: auto; right: 0; transform-origin: top right; }
+    }
     #more-cat-dropdown.closed {
       opacity: 0;
       pointer-events: none;
