@@ -140,7 +140,7 @@
     /* Floating Vertical Category Dropdown */
     #more-cat-dropdown {
       position: absolute;
-      top: calc(100% + 5px);
+      top: 100%;
       left: 0;
       min-width: 152px;
       z-index: 50;
@@ -152,6 +152,16 @@
     }
     @media (max-width: 640px) {
       #more-cat-dropdown { left: auto; right: 0; transform-origin: top right; }
+    }
+    /* Invisible bridge over the button/dropdown seam: hover travel between
+       button and panel never leaves the wrapper hit area. */
+    #more-cat-dropdown::before {
+      content: "";
+      position: absolute;
+      top: -14px;
+      left: 0;
+      right: 0;
+      height: 14px;
     }
     #more-cat-dropdown.closed {
       opacity: 0;
@@ -400,7 +410,7 @@
             </div>
 
             <!-- Hover / Click Vertical Dropdown -->
-            <div id="more-cat-wrapper" class="relative inline-block" onmouseenter="openMoreDropdown()" onmouseleave="closeMoreDropdown()">
+            <div id="more-cat-wrapper" class="relative inline-block" onmouseenter="openMoreDropdown(true)" onmouseleave="scheduleCloseMoreDropdown()">
               <button
                 id="btn-more-cats"
                 onclick="toggleMoreDropdown(event)"
@@ -1234,6 +1244,8 @@
       activeDrawingId: null,
       drawingPendingId: null,
       drawingZoom: false,
+      moreTimer: null,
+      moreHoverAt: 0,
       lightboxMode: null,
       roamNonce: 0
     };
@@ -1449,7 +1461,9 @@
       requestAnimationFrame(updateCatPillSlider);
     }
 
-    function openMoreDropdown() {
+    function openMoreDropdown(fromHover) {
+      if (fromHover) state.moreHoverAt = Date.now();
+      if (state.moreTimer) { clearTimeout(state.moreTimer); state.moreTimer = null; }
       state.moreOpen = true;
       document.getElementById('more-cat-wrapper').classList.add('is-open');
       const dd = document.getElementById('more-cat-dropdown');
@@ -1457,7 +1471,19 @@
       dd.classList.remove('closed');
     }
 
+    function scheduleCloseMoreDropdown() {
+      // Hover-intent delay: 200ms grace so slow/diagonal mouse travel from
+      // the button into the panel never collapses the menu.
+      if (state.moreTimer) clearTimeout(state.moreTimer);
+      state.moreTimer = setTimeout(() => {
+        state.moreTimer = null;
+        const w = document.getElementById('more-cat-wrapper');
+        if (w && !w.matches(':hover')) closeMoreDropdown();
+      }, 200);
+    }
+
     function closeMoreDropdown() {
+      if (state.moreTimer) { clearTimeout(state.moreTimer); state.moreTimer = null; }
       state.moreOpen = false;
       document.getElementById('more-cat-wrapper').classList.remove('is-open');
       const dd = document.getElementById('more-cat-dropdown');
@@ -1467,8 +1493,12 @@
 
     function toggleMoreDropdown(e) {
       e.stopPropagation();
+      // A tap fires mouseenter (hover-open) then click; swallow that click
+      // if it lands right after a hover-open so touch users don't instantly
+      // close the menu they just opened.
+      if (state.moreOpen && Date.now() - (state.moreHoverAt || 0) < 350) return;
       if (state.moreOpen) closeMoreDropdown();
-      else openMoreDropdown();
+      else openMoreDropdown(false);
     }
 
     function selectCategory(cat) {
