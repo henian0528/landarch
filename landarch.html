@@ -140,7 +140,7 @@
     /* Floating Vertical Category Dropdown */
     #more-cat-dropdown {
       position: absolute;
-      top: calc(100% + 5px);
+      top: 100%;
       left: 0;
       min-width: 152px;
       z-index: 50;
@@ -149,6 +149,19 @@
       box-shadow: 0 12px 30px rgba(17, 17, 17, 0.06);
       transform-origin: top left;
       transition: opacity 180ms var(--ease-out-expo), transform 220ms var(--ease-spring);
+    }
+    @media (max-width: 640px) {
+      #more-cat-dropdown { left: auto; right: 0; transform-origin: top right; }
+    }
+    /* Invisible bridge over the button/dropdown seam: hover travel between
+       button and panel never leaves the wrapper hit area. */
+    #more-cat-dropdown::before {
+      content: "";
+      position: absolute;
+      top: -14px;
+      left: 0;
+      right: 0;
+      height: 14px;
     }
     #more-cat-dropdown.closed {
       opacity: 0;
@@ -397,7 +410,7 @@
             </div>
 
             <!-- Hover / Click Vertical Dropdown -->
-            <div id="more-cat-wrapper" class="relative inline-block" onmouseenter="openMoreDropdown()" onmouseleave="closeMoreDropdown()">
+            <div id="more-cat-wrapper" class="relative inline-block" onmouseenter="openMoreDropdown(true)" onmouseleave="scheduleCloseMoreDropdown()">
               <button
                 id="btn-more-cats"
                 onclick="toggleMoreDropdown(event)"
@@ -1231,6 +1244,8 @@
       activeDrawingId: null,
       drawingPendingId: null,
       drawingZoom: false,
+      moreTimer: null,
+      moreHoverAt: 0,
       lightboxMode: null,
       roamNonce: 0
     };
@@ -1432,17 +1447,23 @@
         ? 'tactile-btn px-2.5 py-1 rounded text-xs border border-ink bg-ink text-white font-medium flex items-center gap-1'
         : 'tactile-btn px-2.5 py-1 rounded text-xs border border-hairline bg-surface text-stone hover:border-ink hover:text-ink flex items-center gap-1';
 
-      document.getElementById('more-cat-dropdown').innerHTML = EXTRA_CATEGORIES.map(cat => {
+      const visibleExtras = PROJECTS.length
+        ? EXTRA_CATEGORIES.filter(cat => PROJECTS.some(p => p.category === cat))
+        : EXTRA_CATEGORIES;
+      document.getElementById('more-cat-dropdown').innerHTML = visibleExtras.map(cat => {
         const active = state.category === cat;
+        const cnt = PROJECTS.filter(p => p.category === cat).length;
         return `<button onclick="selectCategory('${cat}')" role="menuitem" class="w-full text-left px-3.5 py-2 text-xs flex items-center justify-between transition-colors ${
           active ? 'bg-gallery text-ink font-medium' : 'text-stone hover:bg-gallery hover:text-ink'
-        }"><span>${cat}</span>${active ? '<span class="text-[9px]">●</span>' : ''}</button>`;
+        }"><span>${cat}</span><span class="flex items-center gap-1.5"><span class="tabular text-[10px] text-muted">${cnt}</span>${active ? '<span class="text-[9px]">●</span>' : ''}</span></button>`;
       }).join('');
 
       requestAnimationFrame(updateCatPillSlider);
     }
 
-    function openMoreDropdown() {
+    function openMoreDropdown(fromHover) {
+      if (fromHover) state.moreHoverAt = Date.now();
+      if (state.moreTimer) { clearTimeout(state.moreTimer); state.moreTimer = null; }
       state.moreOpen = true;
       document.getElementById('more-cat-wrapper').classList.add('is-open');
       const dd = document.getElementById('more-cat-dropdown');
@@ -1450,7 +1471,19 @@
       dd.classList.remove('closed');
     }
 
+    function scheduleCloseMoreDropdown() {
+      // Hover-intent delay: 200ms grace so slow/diagonal mouse travel from
+      // the button into the panel never collapses the menu.
+      if (state.moreTimer) clearTimeout(state.moreTimer);
+      state.moreTimer = setTimeout(() => {
+        state.moreTimer = null;
+        const w = document.getElementById('more-cat-wrapper');
+        if (w && !w.matches(':hover')) closeMoreDropdown();
+      }, 200);
+    }
+
     function closeMoreDropdown() {
+      if (state.moreTimer) { clearTimeout(state.moreTimer); state.moreTimer = null; }
       state.moreOpen = false;
       document.getElementById('more-cat-wrapper').classList.remove('is-open');
       const dd = document.getElementById('more-cat-dropdown');
@@ -1460,8 +1493,12 @@
 
     function toggleMoreDropdown(e) {
       e.stopPropagation();
+      // A tap fires mouseenter (hover-open) then click; swallow that click
+      // if it lands right after a hover-open so touch users don't instantly
+      // close the menu they just opened.
+      if (state.moreOpen && Date.now() - (state.moreHoverAt || 0) < 350) return;
       if (state.moreOpen) closeMoreDropdown();
-      else openMoreDropdown();
+      else openMoreDropdown(false);
     }
 
     function selectCategory(cat) {

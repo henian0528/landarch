@@ -21,7 +21,7 @@ OUT = ROOT / "site" / "public" / "data"
 IMG = "https://img.landarch.top"
 PAGE = 80
 PRIMARY = ["全部", "公园", "驿站", "庭园", "街道"]
-EXTRA = ["其他"]
+EXTRA = ["滨水", "广场", "生态", "住区", "公共与校园", "装置与艺术", "其他"]
 
 
 def img_url(key: str) -> str:
@@ -132,6 +132,41 @@ def load_manual_review(path=None):
     return out
 
 
+ATLAS_OVERRIDES_PATH = Path(r"E:\超级案例库\_系统与台账\LOCAL_LEDGER\atlas_category_overrides.json")
+
+
+def load_atlas_overrides(path=None):
+    """slug -> new_type, from the AI reclassification ledger (optional).
+
+    Accepts {"overrides": [{slug, new_type, ...}, ...]} or a plain
+    {slug: new_type} dict. Missing/invalid file = no-op. Priority:
+    manual_review_feedback.json (human) > atlas overrides (AI) > raw type.
+    """
+    out = {}
+    p = Path(path) if path else ATLAS_OVERRIDES_PATH
+    if not p.is_file():
+        return out
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return out
+    if isinstance(data, dict) and isinstance(data.get("overrides"), list):
+        for r in data["overrides"]:
+            if isinstance(r, dict) and r.get("slug") and r.get("new_type"):
+                out[str(r["slug"])] = str(r["new_type"])
+    elif isinstance(data, dict):
+        for k, v in data.items():
+            if isinstance(v, str) and v:
+                out[str(k)] = v
+            elif isinstance(v, dict) and v.get("new_type"):
+                out[str(k)] = str(v["new_type"])
+    elif isinstance(data, list):
+        for r in data:
+            if isinstance(r, dict) and r.get("slug") and r.get("new_type"):
+                out[str(r["slug"])] = str(r["new_type"])
+    return out
+
+
 def main() -> int:
     tiles = json.loads((SRC / "cases-index-raw.json").read_text(encoding="utf-8"))
     index_html = (ROOT / "data" / "backup-legacy" / "raw" / "cases-cas-index.html").read_text(encoding="utf-8", errors="replace")
@@ -158,6 +193,17 @@ def main() -> int:
         for rec in new_recs:
             if rec["slug"] not in known:
                 merged.append(({"slug": rec["slug"], "type": rec.get("type"), "year": rec.get("year")}, rec))
+    _atlas_ov = load_atlas_overrides()
+    if _atlas_ov:
+        _n = 0
+        _kept = []
+        for tile, rec in merged:
+            if tile["slug"] in _atlas_ov:
+                rec = {**rec, "type": _atlas_ov[tile["slug"]]}
+                _n += 1
+            _kept.append((tile, rec))
+        merged = _kept
+        print(f"atlas category overrides applied: {_n}")
     _mr = load_manual_review()
     if _mr["exclude_cases"] or _mr["reclassify_cases"]:
         kept = []
